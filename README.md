@@ -5,10 +5,10 @@ Dự án của Nhóm 1A sử dụng Laravel 12, PHP, Blade, HTML/CSS/JavaScript,
 ## Yêu cầu
 
 - Git và Composer 2.
-- PHP từ 8.2, có các extension Laravel yêu cầu. Khi dùng SQLite cần bật `pdo_sqlite` và `sqlite3`.
+- PHP từ 8.2, có các extension Laravel yêu cầu và `pdo_mysql`.
 - Node.js: khuyến nghị bản 24 LTS. Vite 7 yêu cầu Node.js 20.19+ hoặc 22.12+ thuộc nhánh được hỗ trợ.
 - npm đi kèm Node.js.
-- MySQL/MariaDB nếu chọn cấu hình MySQL.
+- MySQL/MariaDB, có thể dùng bản đi kèm XAMPP.
 
 Trên Windows có thể dùng PHP và MySQL/MariaDB của XAMPP. Các lệnh dưới đây dùng **PowerShell**.
 
@@ -70,44 +70,17 @@ APP_URL=http://127.0.0.1:8000
 
 Không đưa `.env`, mật khẩu hoặc khóa dịch vụ lên Git. Mỗi thành viên tự tạo `.env` từ `.env.example` trên máy của mình.
 
-## 4. Chuẩn bị database
-
-### Chạy khung dự án bằng SQLite mặc định
-
-Repo hiện có các migration mặc định của Laravel; `.env.example` dùng SQLite. Cách này dùng để chạy bản hiện tại ngay sau khi clone.
-
-Giữ các dòng sau trong `.env`:
-
-```dotenv
-DB_CONNECTION=sqlite
-SESSION_DRIVER=database
-CACHE_STORE=database
-QUEUE_CONNECTION=database
-```
-
-Tạo file database nếu chưa có, sau đó tạo bảng:
-
-```powershell
-if (!(Test-Path "database/database.sqlite")) {
-    New-Item -ItemType File -Path "database/database.sqlite" | Out-Null
-}
-php artisan config:clear
-php artisan migrate
-```
-
-Cách này không cần bật MySQL hoặc Apache khi chạy Laravel bằng `php artisan serve`.
-
-### Khi chuyển sang MySQL của nhóm
+## 4. Tạo database và nhập dữ liệu mẫu
 
 1. Bật **MySQL** trong XAMPP. Nếu dùng phpMyAdmin, bật thêm **Apache** và mở [phpMyAdmin](http://localhost/phpmyadmin).
-2. Tạo database riêng, ví dụ `dt_web`, với bảng mã `utf8mb4`.
-3. Thay các dòng tương ứng trong `.env`:
+2. Tạo database phát triển **trống**, ví dụ `dt_web_quy_cach_dev`, dùng bảng mã `utf8mb4`. Nếu còn database 12 bảng cũ, giữ nguyên và tạo database mới cho nhánh này.
+3. Cấu hình các dòng tương ứng trong `.env`:
 
 ```dotenv
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=dt_web
+DB_DATABASE=dt_web_quy_cach_dev
 DB_USERNAME=root
 DB_PASSWORD=
 
@@ -120,9 +93,14 @@ QUEUE_CONNECTION=sync
 
 ```powershell
 php artisan config:clear
-php artisan db:show
+php artisan migrate --seed
 ```
 
+Kết quả trên database mới: **14 bảng nghiệp vụ**, thêm bảng kỹ thuật `migrations` của Laravel; có **2 danh mục, 9 sản phẩm, 12 quy cách/SKU và 15 ảnh thật** để làm giao diện. Giá/tồn thuộc `quy_cach`, ảnh thuộc `anh_quy_cach`; mỗi sản phẩm có thể có nhiều lựa chọn quy cách. Tồn kho là số giả lập; giá theo bảng giá tháng 10/2026 của nhóm.
+
+Schema dùng MySQL/MariaDB, không dùng SQLite cho migration nghiệp vụ. Migration mặc định Laravel được lưu tham khảo trong `database/reference/laravel-defaults`, không tự tạo thêm bảng users/cache/jobs. Không cần bật Apache nếu chỉ chạy website bằng `php artisan serve` và quản lý MySQL bằng công cụ khác.
+
+Nếu đã import SQL hoặc có dữ liệu, không chạy chồng migration tạo bảng. Xem [hướng dẫn database và dữ liệu mẫu](database/README.md) để chọn cách cài phù hợp. Seeder có thể chạy lại, bỏ qua SKU đã có và không đặt lại giá/tồn kho đã sửa.
 
 ## 5. Cài thư viện giao diện
 
@@ -181,8 +159,8 @@ php artisan config:clear
 | --- | --- |
 | Không tìm thấy `vendor/autoload.php` | Chạy `composer install` trong thư mục dự án. |
 | `No application encryption key has been specified` | Kiểm tra đã có `.env`; với bản cài mới, chạy `php artisan key:generate`. |
-| SQLite báo `could not find driver` | Dùng `php --ini` để tìm đúng `php.ini`; bật `pdo_sqlite` và `sqlite3`, rồi khởi động lại tiến trình PHP đang chạy. |
-| `no such table: sessions` hoặc thiếu bảng cache | Với SQLite mặc định, chạy `php artisan migrate`; với MySQL dùng cấu hình file ở trên, chạy `php artisan config:clear`. |
+| Migration báo cần MySQL/MariaDB | Đặt `DB_CONNECTION=mysql` trong `.env`, tạo database MySQL riêng và chạy `php artisan config:clear`. |
+| Thiếu bảng sessions/cache/jobs | Đặt session/cache về `file`, queue về `sync` như `.env.example`, rồi chạy `php artisan config:clear`. |
 | MySQL báo `Connection refused` | Kiểm tra dịch vụ MySQL đã chạy và `DB_HOST`, `DB_PORT` đúng. |
 | MySQL báo `Access denied` hoặc `Unknown database` | Kiểm tra tài khoản/mật khẩu và tên database trong `.env`. |
 | Không tìm thấy Vite manifest hoặc thiếu CSS | Chạy `npm.cmd install`, rồi `npm.cmd run dev` hoặc `npm.cmd run build`. |
