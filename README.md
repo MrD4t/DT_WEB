@@ -102,6 +102,10 @@ Schema dùng MySQL/MariaDB, không dùng SQLite cho migration nghiệp vụ. Mig
 
 Nếu đã import SQL hoặc có dữ liệu, không chạy chồng migration tạo bảng. Xem [hướng dẫn database và dữ liệu mẫu](database/README.md) để chọn cách cài phù hợp. Seeder có thể chạy lại, bỏ qua SKU đã có và không đặt lại giá/tồn kho đã sửa.
 
+### Nạp danh mục đầy đủ hoặc thử toàn bộ chức năng
+
+Sau khi tạo bảng, chạy `php artisan db:seed --class=DanhMucDayDuSeeder` để nạp 35 SKU và 149 ảnh. Để có cả danh mục, banner, khuyến mãi, khách hàng, đánh giá, tài khoản quản trị và 21 đơn thử, dùng `php artisan db:seed --class=CuaHangDemoSeeder`. Xem [nguồn giá, cách nâng cấp và tài khoản thử](database/SEED_DAY_DU.md).
+
 ## 5. Cài thư viện giao diện
 
 ```powershell
