@@ -4,7 +4,7 @@ Dự án của Nhóm 1A sử dụng Laravel 12, PHP, React 19, TypeScript, MySQL
 
 ## Cách ba phần kết nối trên nhánh feat/integration
 
-Nhánh này đã chứa migration và seed của Nam từ `feat/database-seed`, API Laravel từ `feat/backend` ([PR #4](https://github.com/VOVANNAM2812/DT_WEB/pull/4)) và giao diện React của Đạt. Chỉ cần clone repo này một lần. [Chi tiết API và quy tắc tồn kho](FRONTEND_INTEGRATION.md).
+Nhánh này đã chứa migration và seed của Nam từ `feat/database-seed`, API Laravel từ `feat/backend` ([PR #5](https://github.com/VOVANNAM2812/DT_WEB/pull/5)) và giao diện React của Đạt. Chỉ cần clone repo này một lần. [Chi tiết API và quy tắc tồn kho](FRONTEND_INTEGRATION.md).
 
 1. Migration tạo 14 bảng nghiệp vụ. Seeder liên kết sản phẩm với quy cách theo SKU và ảnh theo từng quy cách. Giá và tồn kho nằm ở bảng `quy_cach`.
 2. Laravel phục vụ `resources/views/store.blade.php`. Vite nạp `resources/frontend/main.tsx`. React gọi `GET /api/store` trong `context/StoreContext.tsx` để lấy dữ liệu từ `StoreSnapshot`.
