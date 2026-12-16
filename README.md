@@ -1,6 +1,17 @@
 # DT WEB — Website bán hàng DT Group
 
-Dự án của Nhóm 1A sử dụng Laravel 12, PHP, Blade, HTML/CSS/JavaScript, Vite và Tailwind CSS.
+Dự án của Nhóm 1A sử dụng Laravel 12, PHP, React 19, TypeScript, MySQL và Vite. Giao diện lấy từ [Frontend_DT-store của nhóm](https://github.com/MrD4t/Frontend_DT-store), chạy cùng Laravel trên một địa chỉ.
+
+## Cách ba phần kết nối trên nhánh feat/integration
+
+Nhánh này đã chứa migration và seed của Nam từ `feat/database-seed`, API Laravel từ `feat/frontend` và giao diện React của Đạt. Chỉ cần clone repo này một lần. [Chi tiết API và quy tắc tồn kho](FRONTEND_INTEGRATION.md).
+
+1. Migration tạo 14 bảng nghiệp vụ. Seeder liên kết sản phẩm với quy cách theo SKU và ảnh theo từng quy cách. Giá và tồn kho nằm ở bảng `quy_cach`.
+2. Laravel phục vụ `resources/views/store.blade.php`. Vite nạp `resources/frontend/main.tsx`. React gọi `GET /api/store` trong `context/StoreContext.tsx` để lấy dữ liệu từ `StoreSnapshot`.
+3. Khi đặt hàng, React gửi mã quy cách và số lượng qua `POST /api/store/action` với action `checkout`, cookie phiên và CSRF token. `StoreController` gọi `StoreOrders` để tính tiền và ghi đơn vào MySQL. Khi quản trị xác nhận đơn, server mới trừ tồn.
+4. Kiểm tra sau cài đặt bằng cách đổi quy cách, đặt COD, tra cứu bằng mã đơn và số điện thoại rồi kiểm tra đơn trong trang quản trị. OTP local hiển thị trên web, chưa gửi SMS.
+
+Khi cập nhật giao diện từ repo Đạt, đối chiếu `src/` với `resources/frontend/` và giữ phần gọi API trong StoreContext. Khi cập nhật backend, merge `origin/feat/frontend` vào nhánh tích hợp và kiểm tra các route API đứng trước route React. Chạy lại build và thử luồng đặt hàng sau mỗi lần ghép.
 
 ## Yêu cầu
 
@@ -32,11 +43,11 @@ Ví dụ lưu dự án tại `C:\xampp\htdocs\DT_WEB`:
 
 ```powershell
 cd "C:\xampp\htdocs"
-git clone https://github.com/VOVANNAM2812/DT_WEB.git
+git clone --branch feat/integration https://github.com/VOVANNAM2812/DT_WEB.git
 cd DT_WEB
 ```
 
-Nếu đã clone, chỉ cần mở PowerShell trong `DT_WEB`. Không chạy lại `composer create-project` trong repo.
+Nếu đã clone, hãy lưu thay đổi, chạy `git fetch origin` rồi `git switch feat/integration` trong thư mục dự án. Không chạy lại `composer create-project` trong repo.
 
 ## 2. Cài thư viện PHP
 
@@ -94,13 +105,14 @@ QUEUE_CONNECTION=sync
 ```powershell
 php artisan config:clear
 php artisan migrate --seed
+php artisan db:seed --class=FrontendDemoSeeder
 ```
 
 Kết quả trên database mới: **14 bảng nghiệp vụ**, thêm bảng kỹ thuật `migrations` của Laravel; có **2 danh mục, 9 sản phẩm, 12 quy cách/SKU và 15 ảnh thật** để làm giao diện. Giá/tồn thuộc `quy_cach`, ảnh thuộc `anh_quy_cach`; mỗi sản phẩm có thể có nhiều lựa chọn quy cách. Tồn kho là số giả lập; giá theo bảng giá tháng 10/2026 của nhóm.
 
 Schema dùng MySQL/MariaDB, không dùng SQLite cho migration nghiệp vụ. Migration mặc định Laravel được lưu tham khảo trong `database/reference/laravel-defaults`, không tự tạo thêm bảng users/cache/jobs. Không cần bật Apache nếu chỉ chạy website bằng `php artisan serve` và quản lý MySQL bằng công cụ khác.
 
-Nếu đã import SQL hoặc có dữ liệu, không chạy chồng migration tạo bảng. Xem [hướng dẫn database và dữ liệu mẫu](database/README.md) để chọn cách cài phù hợp. Seeder có thể chạy lại, bỏ qua SKU đã có và không đặt lại giá/tồn kho đã sửa.
+Nếu đã import SQL hoặc có dữ liệu, không chạy chồng migration tạo bảng. Xem [hướng dẫn database và dữ liệu mẫu](database/README.md) để chọn cách cài phù hợp. Seeder có thể chạy lại, bỏ qua SKU đã có và không đặt lại giá/tồn kho đã sửa. `FrontendDemoSeeder` thêm 3 banner và tài khoản `admin` / `admin123` ở local/testing; mật khẩu được băm trên server.
 
 ## 5. Cài thư viện giao diện
 
@@ -128,7 +140,7 @@ cd "C:\xampp\htdocs\DT_WEB"
 npm.cmd run dev
 ```
 
-Mở **http://127.0.0.1:8000**. Bản hiện tại hiển thị trang chào Laravel mặc định. Giữ hai cửa sổ đang chạy; nhấn `Ctrl+C` trong từng cửa sổ để dừng.
+Mở **http://127.0.0.1:8000**. Trang bán hàng hiển thị 9 sản phẩm với 12 quy cách. Mở [quản trị](http://127.0.0.1:8000/admin/dang-nhap) bằng tài khoản mẫu ở bước 4. Giữ hai cửa sổ đang chạy; nhấn `Ctrl+C` trong từng cửa sổ để dừng.
 
 Nếu Laravel chọn cổng khác, mở địa chỉ được in trong terminal. Địa chỉ Vite thường dùng cổng 5173 để phục vụ tài nguyên; địa chỉ website là địa chỉ Laravel.
 
@@ -173,7 +185,7 @@ php artisan config:clear
 | --- | --- |
 | `routes/web.php` | Các đường dẫn web |
 | `resources/views` | Giao diện Blade |
-| `resources/css`, `resources/js` | CSS và JavaScript được Vite xử lý |
+| `resources/frontend` | CSS và JavaScript được Vite xử lý |
 | `app/Http/Controllers` | Controller xử lý yêu cầu |
 | `app/Models` | Model làm việc với database |
 | `database/migrations`, `database/seeders` | Thay đổi cấu trúc bảng và tạo dữ liệu mẫu |
