@@ -1,0 +1,267 @@
+{
+  "phien_ban": 2,
+  "danh_muc": [
+    {
+      "ten_danh_muc": "Yến sào",
+      "mo_ta": "Các sản phẩm yến sào và sữa yến."
+    },
+    {
+      "ten_danh_muc": "Rong nho",
+      "mo_ta": "Các sản phẩm rong nho."
+    }
+  ],
+  "san_pham": [
+    {
+      "ten_san_pham": "KhaNest - Yến chưng đường phèn 70ml",
+      "thuong_hieu": "KhaNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": 0,
+      "hien_thi": 1,
+      "slug": "khanest-yen-chung-duong-phen-70ml",
+      "mo_ta": "KhaNest - Yến chưng đường phèn 70ml. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "KN-YDP70",
+          "ten_quy_cach": "1 hũ 70ml",
+          "thu_tu": 0,
+          "gia_ban": 37000,
+          "so_luong_ton": 60,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/kn-ydp70/01.jpg"
+          ]
+        },
+        {
+          "sku": "KN-YDP70HQ",
+          "ten_quy_cach": "Hộp quà 6 hũ",
+          "thu_tu": 1,
+          "gia_ban": 240000,
+          "so_luong_ton": 12,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/kn-ydp70hq/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "KhaNest - Yến chưng dành cho trẻ em Taurine + Lysine",
+      "thuong_hieu": "KhaNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "khanest-yen-chung-danh-cho-tre-em-taurine-lysine",
+      "mo_ta": "KhaNest - Yến chưng dành cho trẻ em Taurine + Lysine. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "KN-YKT70",
+          "ten_quy_cach": "1 hũ",
+          "thu_tu": 0,
+          "gia_ban": 38000,
+          "so_luong_ton": 45,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/kn-ykt70/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "KhaNest - Yến chưng dành cho trẻ em Canxi",
+      "thuong_hieu": "KhaNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "khanest-yen-chung-danh-cho-tre-em-canxi",
+      "mo_ta": "KhaNest - Yến chưng dành cho trẻ em Canxi. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "KN-YKC70",
+          "ten_quy_cach": "1 hũ",
+          "thu_tu": 0,
+          "gia_ban": 38000,
+          "so_luong_ton": 45,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/kn-ykc70/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "DTNest - Yến chưng đường phèn 70ml",
+      "thuong_hieu": "DTNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": 0,
+      "hien_thi": 1,
+      "slug": "dtnest-yen-chung-duong-phen-70ml",
+      "mo_ta": "DTNest - Yến chưng đường phèn 70ml. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-YDP70",
+          "ten_quy_cach": "1 hũ 70ml",
+          "thu_tu": 0,
+          "gia_ban": 45000,
+          "so_luong_ton": 60,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-ydp70/01.jpg",
+            "images/products/dt-ydp70/02.jpg"
+          ]
+        },
+        {
+          "sku": "DT-YDP70HQ",
+          "ten_quy_cach": "Hộp quà 6 hũ",
+          "thu_tu": 1,
+          "gia_ban": 290000,
+          "so_luong_ton": 12,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-ydp70hq/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "DTNest - Yến chưng dành cho trẻ em 70ml",
+      "thuong_hieu": "DTNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "dtnest-yen-chung-danh-cho-tre-em-70ml",
+      "mo_ta": "DTNest - Yến chưng dành cho trẻ em 70ml. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-YK70",
+          "ten_quy_cach": "1 hũ 70ml",
+          "thu_tu": 0,
+          "gia_ban": 46000,
+          "so_luong_ton": 50,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-yk70/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "DTNest - Yến chưng không đường 70ml",
+      "thuong_hieu": "DTNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": 1,
+      "hien_thi": 1,
+      "slug": "dtnest-yen-chung-khong-duong-70ml",
+      "mo_ta": "DTNest - Yến chưng không đường 70ml. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-YKD70",
+          "ten_quy_cach": "1 hũ 70ml",
+          "thu_tu": 0,
+          "gia_ban": 45000,
+          "so_luong_ton": 60,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-ykd70/01.jpg",
+            "images/products/dt-ykd70/02.jpg"
+          ]
+        },
+        {
+          "sku": "DT-YKD70HQ",
+          "ten_quy_cach": "Hộp quà 6 hũ",
+          "thu_tu": 1,
+          "gia_ban": 290000,
+          "so_luong_ton": 12,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-ykd70hq/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "DTNest - TPBS Sữa yến dành cho trẻ em 70ml",
+      "thuong_hieu": "DTNest",
+      "danh_muc": "Yến sào",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "dtnest-tpbs-sua-yen-danh-cho-tre-em-70ml",
+      "mo_ta": "DTNest - TPBS Sữa yến dành cho trẻ em 70ml. Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-STK70",
+          "ten_quy_cach": "1 hũ 70ml",
+          "thu_tu": 0,
+          "gia_ban": 60000,
+          "so_luong_ton": 40,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-stk70/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "Okinawa - Rong nho tách nước (Gói zip 100g)",
+      "thuong_hieu": "Okinawa",
+      "danh_muc": "Rong nho",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "okinawa-rong-nho-tach-nuoc-goi-zip-100g",
+      "mo_ta": "Okinawa - Rong nho tách nước (Gói zip 100g). Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-RT100",
+          "ten_quy_cach": "1 gói zip 100g",
+          "thu_tu": 0,
+          "gia_ban": 70000,
+          "so_luong_ton": 60,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-rt100/01.jpg"
+          ]
+        }
+      ]
+    },
+    {
+      "ten_san_pham": "Okinawa - Rong nho tách nước 240g (Hộp 12 gói)",
+      "thuong_hieu": "Okinawa",
+      "danh_muc": "Rong nho",
+      "thanh_phan": null,
+      "cach_dung": null,
+      "khong_duong": null,
+      "hien_thi": 1,
+      "slug": "okinawa-rong-nho-tach-nuoc-240g-hop-12-goi",
+      "mo_ta": "Okinawa - Rong nho tách nước 240g (Hộp 12 gói). Chọn quy cách để xem giá, tồn kho và ảnh tương ứng.",
+      "quy_cach": [
+        {
+          "sku": "DT-RH240",
+          "ten_quy_cach": "Hộp 12 gói, tổng 240g",
+          "thu_tu": 0,
+          "gia_ban": 190000,
+          "so_luong_ton": 30,
+          "hien_thi": 1,
+          "hinh_anh": [
+            "images/products/dt-rh240/01.jpg",
+            "images/products/dt-rh240/02.jpg"
+          ]
+        }
+      ]
+    }
+  ]
+}
