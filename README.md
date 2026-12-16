@@ -4,14 +4,14 @@ Dự án của Nhóm 1A sử dụng Laravel 12, PHP, React 19, TypeScript, MySQL
 
 ## Cách ba phần kết nối trên nhánh feat/integration
 
-Nhánh này đã chứa migration và seed của Nam từ `feat/database-seed`, API Laravel từ `feat/frontend` và giao diện React của Đạt. Chỉ cần clone repo này một lần. [Chi tiết API và quy tắc tồn kho](FRONTEND_INTEGRATION.md).
+Nhánh này đã chứa migration và seed của Nam từ `feat/database-seed`, API Laravel từ `feat/backend` ([PR #4](https://github.com/VOVANNAM2812/DT_WEB/pull/4)) và giao diện React của Đạt. Chỉ cần clone repo này một lần. [Chi tiết API và quy tắc tồn kho](FRONTEND_INTEGRATION.md).
 
 1. Migration tạo 14 bảng nghiệp vụ. Seeder liên kết sản phẩm với quy cách theo SKU và ảnh theo từng quy cách. Giá và tồn kho nằm ở bảng `quy_cach`.
 2. Laravel phục vụ `resources/views/store.blade.php`. Vite nạp `resources/frontend/main.tsx`. React gọi `GET /api/store` trong `context/StoreContext.tsx` để lấy dữ liệu từ `StoreSnapshot`.
 3. Khi đặt hàng, React gửi mã quy cách và số lượng qua `POST /api/store/action` với action `checkout`, cookie phiên và CSRF token. `StoreController` gọi `StoreOrders` để tính tiền và ghi đơn vào MySQL. Khi quản trị xác nhận đơn, server mới trừ tồn.
 4. Kiểm tra sau cài đặt bằng cách đổi quy cách, đặt COD, tra cứu bằng mã đơn và số điện thoại rồi kiểm tra đơn trong trang quản trị. OTP local hiển thị trên web, chưa gửi SMS.
 
-Khi cập nhật giao diện từ repo Đạt, đối chiếu `src/` với `resources/frontend/` và giữ phần gọi API trong StoreContext. Khi cập nhật backend, merge `origin/feat/frontend` vào nhánh tích hợp và kiểm tra các route API đứng trước route React. Chạy lại build và thử luồng đặt hàng sau mỗi lần ghép.
+Khi cập nhật giao diện từ repo Đạt, đối chiếu `src/` với `resources/frontend/` và giữ phần gọi API trong StoreContext. Khi cập nhật backend, merge `origin/feat/backend` vào nhánh tích hợp và kiểm tra các route API đứng trước route React. Chạy lại build và thử luồng đặt hàng sau mỗi lần ghép.
 
 ## Yêu cầu
 

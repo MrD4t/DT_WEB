@@ -1,6 +1,6 @@
 # Bản tích hợp frontend và database
 
-Nhánh: `feat/integration`, kế thừa `feat/frontend` và `feat/database-seed`.
+Nhánh: `feat/integration`, kế thừa `feat/backend` và `feat/database-seed`.
 
 Frontend nhập từ [MrD4t/Frontend_DT-store](https://github.com/MrD4t/Frontend_DT-store) tại commit `bc1a16f7592254a32b082c6861523956bfa3cac3`. Giữ các trang, thành phần, CSS và ảnh của nhóm trong `resources/frontend` và `public/images`; thay StoreContext bằng kết nối API Laravel. Không sử dụng `public/database.json`, localStorage database hoặc workflow deploy của repo nguồn.
 
