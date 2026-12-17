@@ -72,6 +72,10 @@ class StoreController extends Controller
             return response()->json(['ok' => false, 'message' => 'Dữ liệu trùng hoặc đang được liên kết. Kiểm tra lại thông tin; bản ghi đã có đơn nên chuyển sang Ẩn.'], 422);
         }
 
+        if (in_array($action, ['admin_login', 'logout_admin', 'otp_verify', 'logout_customer'], true)) {
+            $r->session()->forget(['store.guest_order_ids', 'store.guest_orders']);
+        }
+
         return response()->json(['ok' => true, ...$result, ...$this->snapshot->data($r)])->header('Cache-Control', 'no-store');
     }
 
@@ -173,8 +177,13 @@ class StoreController extends Controller
 
     private function rememberOrder(Request $r, int $id): void
     {
-        $r->session()->put('store.guest_order_ids', array_slice(array_values(array_unique([
-            ...$r->session()->get('store.guest_order_ids', []), $id,
+        if ($r->session()->hasAny(['store.customer_id', 'store.admin_id'])) {
+            return;
+        }
+
+        // The old guest_order_ids also contained account orders. Never reuse that list.
+        $r->session()->put('store.guest_orders', array_slice(array_values(array_unique([
+            ...$r->session()->get('store.guest_orders', []), $id,
         ])), -20));
     }
 
@@ -226,6 +235,7 @@ class StoreController extends Controller
     private function removePromotion(int $id): array
     {
         return DB::transaction(function () use ($id) {
+            DB::table('quy_cach_khuyen_mai')->where('ma_khuyen_mai', $id)->delete();
             DB::table('san_pham_khuyen_mai')->where('ma_khuyen_mai', $id)->delete();
 
             return $this->remove('khuyen_mai', 'ma_khuyen_mai', $id);
@@ -237,8 +247,13 @@ class StoreController extends Controller
         $data = $r->validate(['ma_san_pham' => 'required|integer|exists:san_pham,ma_san_pham',
             'ma_khuyen_mai' => 'required|integer|exists:khuyen_mai,ma_khuyen_mai']);
         DB::transaction(function () use ($data) {
-            $q = DB::table('san_pham_khuyen_mai')->where($data);
-            $q->exists() ? $q->delete() : DB::table('san_pham_khuyen_mai')->insert($data);
+            $product = $data['ma_san_pham'];
+            DB::table('san_pham')->where('ma_san_pham', $product)->lockForUpdate()->firstOrFail();
+            $promotions = DB::table('san_pham_khuyen_mai')->where('ma_san_pham', $product)->pluck('ma_khuyen_mai');
+            $id = $data['ma_khuyen_mai'];
+            $this->catalog->syncProductPromotions($product, $promotions->contains($id)
+                ? $promotions->diff([$id])->all()
+                : $promotions->push($id)->all());
         });
 
         return [];
@@ -246,8 +261,19 @@ class StoreController extends Controller
 
     private function stock(Request $r): array
     {
-        $data = $r->validate(['id' => 'required|integer|exists:quy_cach,ma_quy_cach', 'quantity' => 'required|integer|min:0|max:1000000']);
-        DB::table('quy_cach')->where('ma_quy_cach', $data['id'])->update(['so_luong_ton' => $data['quantity']]);
+        $data = $r->validate([
+            'id' => 'required|integer|exists:quy_cach,ma_quy_cach',
+            'quantity' => 'required|integer|min:0|max:1000000',
+            'so_luong_ton_hien_tai' => 'required|integer|between:0,4294967295',
+        ]);
+
+        DB::transaction(function () use ($data) {
+            $query = DB::table('quy_cach')->where('ma_quy_cach', $data['id']);
+            $variant = (clone $query)->lockForUpdate()->firstOrFail();
+            abort_if((int) $variant->so_luong_ton !== (int) $data['so_luong_ton_hien_tai'],
+                409, 'Tồn kho đã thay đổi. Tải lại trước khi điều chỉnh.');
+            $query->update(['so_luong_ton' => $data['quantity']]);
+        }, 3);
 
         return [];
     }

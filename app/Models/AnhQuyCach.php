@@ -19,6 +19,17 @@ class AnhQuyCach extends Model
 
     public function getUrlAttribute(): string
     {
-        return Storage::disk('public')->url(implode('/', array_map('rawurlencode', explode('/', $this->duong_dan_anh))));
+        $path = $this->duong_dan_anh;
+        if (preg_match('~^https?://~i', $path)) {
+            return $path;
+        }
+
+        $path = ltrim($path, '/');
+        $encoded = implode('/', array_map('rawurlencode', explode('/', $path)));
+        if (str_starts_with($path, 'images/') || str_starts_with($path, 'uploads/catalog/')) {
+            return asset($encoded);
+        }
+
+        return Storage::disk('public')->url($encoded);
     }
 }

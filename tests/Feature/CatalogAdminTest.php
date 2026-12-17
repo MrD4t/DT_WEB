@@ -28,7 +28,7 @@ class CatalogAdminTest extends TestCase
     public function test_admin_can_manage_catalog_images_and_promotions(): void
     {
         $this->postJson('/admin/san-pham')->assertUnauthorized();
-        $this->withSession(['store.admin_id' => $this->adminId()]);
+        $this->loginAdmin();
 
         $main = $this->postJson('/admin/danh-muc', ['ten_danh_muc' => 'Hộp quà'])
             ->assertCreated()->json('ma_danh_muc');
@@ -65,6 +65,7 @@ class CatalogAdminTest extends TestCase
             UploadedFile::fake()->createWithContent('two.png', $png),
         ]], ['Accept' => 'application/json'])->assertCreated()->assertJsonCount(2)->json();
         $imageId = $uploaded[0]['ma_anh'];
+        $this->assertSame(Storage::disk('public')->url($uploaded[0]['duong_dan_anh']), $uploaded[0]['url']);
         $this->deleteJson("/admin/quy-cach/$otherId/anh/$imageId")->assertNotFound();
         $this->deleteJson("/admin/quy-cach/$variantId/anh/$imageId")->assertNoContent();
         Storage::disk('public')->assertMissing($uploaded[0]['duong_dan_anh']);
@@ -103,6 +104,15 @@ class CatalogAdminTest extends TestCase
         $this->getJson("/san-pham/$id")->assertNotFound();
     }
 
+    public function test_legacy_upload_and_remote_image_urls_are_preserved(): void
+    {
+        $file = new \App\Models\AnhQuyCach(['duong_dan_anh' => 'uploads/catalog/hu yen.jpg']);
+        $this->assertSame(asset('uploads/catalog/hu%20yen.jpg'), $file->url);
+        $remote = 'https://example.org/photos/hu.jpg?v=1';
+        $file->duong_dan_anh = $remote;
+        $this->assertSame($remote, $file->url);
+    }
+
     public function test_upgrade_copies_legacy_promotions_to_existing_variants_once(): void
     {
         $category = DB::table('danh_muc')->insertGetId(['ten_danh_muc' => 'Yến']);
@@ -132,7 +142,7 @@ class CatalogAdminTest extends TestCase
 
     public function test_variant_images_enforce_the_total_upload_size_before_writing_files(): void
     {
-        $this->withSession(['store.admin_id' => $this->adminId()]);
+        $this->loginAdmin();
         Storage::fake('public');
         $category = $this->postJson('/admin/danh-muc', ['ten_danh_muc' => 'Yến'])->assertCreated()->json('ma_danh_muc');
         $product = $this->postJson('/admin/san-pham', [
@@ -160,11 +170,15 @@ class CatalogAdminTest extends TestCase
         $this->assertDatabaseCount('anh_quy_cach', 7);
     }
 
-    private function adminId(): int
+    private function loginAdmin(): void
     {
-        return DB::table('quan_tri_vien')->insertGetId([
+        DB::table('quan_tri_vien')->insert([
             'ten_dang_nhap' => 'quantri',
             'mat_khau_bam' => Hash::make('MatKhauThu!123'),
-        ], 'ma_quan_tri_vien');
+        ]);
+        $this->postJson('/api/store/action', [
+            'action' => 'admin_login',
+            'payload' => ['username' => 'quantri', 'password' => 'MatKhauThu!123'],
+        ])->assertOk();
     }
 }

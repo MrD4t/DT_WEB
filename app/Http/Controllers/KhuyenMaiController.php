@@ -33,6 +33,8 @@ class KhuyenMaiController extends Controller
                 KhuyenMai::whereKey($khuyenMai->getKey())->lockForUpdate()->firstOrFail();
             $promotion->fill(Arr::except($data, 'quy_cach'))->save();
             if (array_key_exists('quy_cach', $data)) {
+                // A precise SKU selection supersedes any legacy all-product selection.
+                DB::table('san_pham_khuyen_mai')->where('ma_khuyen_mai', $promotion->getKey())->delete();
                 $promotion->quyCachs()->sync($data['quy_cach']);
             }
 

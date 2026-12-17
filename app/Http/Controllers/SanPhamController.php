@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SanPhamRequest;
 use App\Models\QuyCach;
 use App\Models\SanPham;
+use App\Services\VariantPricing;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -96,14 +97,9 @@ class SanPhamController extends Controller
 
     private function withPublicDetails(Builder $products, array $filters = []): Builder
     {
-        $today = now('Asia/Ho_Chi_Minh')->toDateString();
-
         return $products->with([
             'quyCachs' => fn ($items) => $this->publicVariants($items->getQuery(), $filters)
-                ->with('anhs')->withMax([
-                    'khuyenMais as phan_tram_giam' => fn (Builder $query) => $query
-                        ->where('ngay_bat_dau', '<=', $today)->where('ngay_ket_thuc', '>=', $today),
-                ], 'phan_tram_giam'),
+                ->with('anhs')->select('quy_cach.*')->selectSub(VariantPricing::discount(), 'phan_tram_giam'),
             'danhMucBoSung',
         ]);
     }
@@ -128,7 +124,7 @@ class SanPhamController extends Controller
 
                 return array_replace($variant->toArray(), [
                     'phan_tram_giam' => $discount,
-                    'gia_sau_giam' => $variant->gia_ban - intdiv($variant->gia_ban * $discount, 100),
+                    'gia_sau_giam' => VariantPricing::price($variant->gia_ban, $discount),
                 ]);
             })->all(),
         ]);
