@@ -9,8 +9,7 @@ class StoreSnapshot
 {
     public function admin(Request $request): ?object
     {
-        return DB::table('quan_tri_vien')->where('ma_quan_tri_vien', $request->session()->get('store.admin_id'))
-            ->where('dang_hoat_dong', 1)->first(['ma_quan_tri_vien', 'ten_dang_nhap', 'dang_hoat_dong', 'ngay_tao']);
+        return AdminSession::current($request);
     }
 
     public function customer(Request $request): ?object
