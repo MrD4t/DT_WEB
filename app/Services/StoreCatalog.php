@@ -32,11 +32,11 @@ class StoreCatalog
             'product.thuong_hieu' => 'nullable|string|max:150', 'product.mo_ta' => 'nullable|string|max:20000',
             'product.thanh_phan' => 'nullable|string|max:20000', 'product.cach_dung' => 'nullable|string|max:20000',
             'product.khong_duong' => 'nullable|integer|in:0,1', 'product.hien_thi' => 'required|integer|in:0,1',
-            'variants' => 'required|array|min:1|max:30', 'variants.*.ma_quy_cach' => 'nullable|integer',
+            'variants' => 'required|array|min:1|max:30', 'variants.*.ma_quy_cach' => 'nullable|integer|min:1',
             'variants.*.sku' => 'required|string|max:32|distinct:ignore_case|regex:/^\S+$/',
             'variants.*.ten_quy_cach' => 'required|string|max:150|distinct:ignore_case',
             'variants.*.thu_tu' => 'required|integer|min:0|max:1000', 'variants.*.gia_ban' => 'required|integer|min:1|max:1000000000',
-            'variants.*.so_luong_ton' => 'required|integer|min:0|max:1000000', 'variants.*.hien_thi' => 'required|integer|in:0,1',
+            'variants.*.so_luong_ton' => 'required_without:variants.*.ma_quy_cach|integer|min:0|max:1000000', 'variants.*.hien_thi' => 'required|integer|in:0,1',
             'variants.*.imageUrls' => 'required|array|max:12', 'variants.*.imageUrls.*' => 'required|string|max:3000000',
             'promotionIds' => 'present|array', 'promotionIds.*' => 'integer|distinct|exists:khuyen_mai,ma_khuyen_mai',
             'extraCategoryIds' => 'present|array', 'extraCategoryIds.*' => 'integer|distinct|exists:danh_muc,ma_danh_muc',
@@ -61,6 +61,8 @@ class StoreCatalog
                 $variant['sku'] = strtoupper(trim($variant['sku']));
                 if ($variantId) {
                     abort_unless(DB::table('quy_cach')->where('ma_quy_cach', $variantId)->where('ma_san_pham', $id)->exists(), 422, 'Quy cách không thuộc sản phẩm.');
+                    // Existing stock is changed only by stock operations and order transitions.
+                    unset($variant['so_luong_ton']);
                     DB::table('quy_cach')->where('ma_quy_cach', $variantId)->update($variant);
                 } else {
                     $variantId = DB::table('quy_cach')->insertGetId($variant, 'ma_quy_cach');

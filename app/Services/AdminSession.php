@@ -14,6 +14,7 @@ class AdminSession
 
     public static function start(Request $request, QuanTriVien $admin): void
     {
+        $request->session()->forget(['store.guest_order_ids', 'store.guest_orders']);
         $request->session()->regenerate(true);
         $request->session()->put('store.admin_id', $admin->getKey());
         $request->session()->put('store.admin_stamp', self::fingerprint($admin));
@@ -37,7 +38,7 @@ class AdminSession
 
     public static function end(Request $request): void
     {
-        $request->session()->forget(['store.admin_id', 'store.admin_stamp', 'store.stock_receipts']);
+        $request->session()->forget(['store.admin_id', 'store.admin_stamp', 'store.stock_receipts', 'store.guest_order_ids', 'store.guest_orders']);
         $request->session()->regenerate(true);
     }
 }
