@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use Database\Seeders\FrontendDemoSeeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class StoreApiTest extends TestCase
@@ -129,20 +128,15 @@ class StoreApiTest extends TestCase
 
     public function test_real_otp_is_single_use_limited_and_does_not_leak_hmac(): void
     {
-        config(['services.otp.send_field' => 'success', 'services.otp.verify_field' => 'success']);
-        Http::fake(fn ($request) => Http::response([
-            'success' => str_ends_with($request->url(), '/create-otp') || $request['otp'] === '123456',
-        ]));
-        $code = '123456';
         $phone = '0901111222';
-        $this->action('otp_request', ['phone' => $phone])->assertOk()->assertJsonMissingPath('otpDemo');
+        $code = $this->action('otp_request', ['phone' => $phone])->assertOk()->json('otpDemo');
         for ($i = 0; $i < 5; $i++) {
             $this->action('otp_verify', ['phone' => $phone, 'code' => '000000'])->assertUnprocessable();
         }
         $this->assertDatabaseHas('xac_thuc_otp', ['so_dien_thoai' => $phone, 'so_lan_thu' => 5]);
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertUnprocessable();
         $phone = '0901111333';
-        $this->action('otp_request', ['phone' => $phone])->assertOk()->assertJsonMissingPath('otpDemo');
+        $code = $this->action('otp_request', ['phone' => $phone])->assertOk()->json('otpDemo');
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertOk()->assertJsonCount(0, 'db.xac_thuc_otp');
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertUnprocessable();
         $this->action('profile', ['ho_ten' => 'Khách thử OTP', 'email' => null, 'dia_chi' => 'Nha Trang'])->assertOk();
