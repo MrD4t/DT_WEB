@@ -9,8 +9,7 @@ class StoreSnapshot
 {
     public function admin(Request $request): ?object
     {
-        return DB::table('quan_tri_vien')->where('ma_quan_tri_vien', $request->session()->get('store.admin_id'))
-            ->where('dang_hoat_dong', 1)->first(['ma_quan_tri_vien', 'ten_dang_nhap', 'dang_hoat_dong', 'ngay_tao']);
+        return AdminSession::current($request);
     }
 
     public function customer(Request $request): ?object
@@ -26,12 +25,11 @@ class StoreSnapshot
         $variants = DB::table('quy_cach')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))
             ->when(! $admin, fn ($q) => $q->where('hien_thi', 1))->orderBy('thu_tu')->orderBy('ma_quy_cach')->get();
         $orders = DB::table('don_hang')->when(! $admin, function ($q) use ($request, $customer) {
-            $q->where(function ($q) use ($request, $customer) {
-                $q->whereIn('ma_don_hang', $request->session()->get('store.guest_order_ids', []));
-                if ($customer) {
-                    $q->orWhere('ma_khach_hang', $customer->ma_khach_hang);
-                }
-            });
+            if ($customer) {
+                $q->where('ma_khach_hang', $customer->ma_khach_hang);
+            } else {
+                $q->whereIn('ma_don_hang', $request->session()->get('store.guest_orders', []));
+            }
         })->orderByDesc('ma_don_hang')->get();
         $reviews = DB::table('danh_gia_san_pham')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))->get();
         $customers = $admin ? DB::table('khach_hang')->get() : DB::table('khach_hang')
