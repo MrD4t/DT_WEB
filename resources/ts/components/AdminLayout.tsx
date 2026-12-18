@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -24,6 +25,16 @@ import { useStore } from '../context/StoreContext';
 import { ConfirmDialog } from './ConfirmDialog';
 import { resolveAssetUrl } from '../utils/format';
 
+const SIDEBAR_STORAGE_KEY = 'dtfood_admin_sidebar_collapsed';
+
+function loadSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 interface AdminNavItem {
   to: string;
   label: string;
@@ -39,29 +50,66 @@ interface AdminNavGroup {
 export const AdminLayout: React.FC = () => {
   const { db, currentAdmin, logoutAdmin, toast, dataSource } = useStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(loadSidebarCollapsed);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const drawerCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
   const pendingOrderCount = db.don_hang.filter((d) => d.trang_thai === 'cho_xac_nhan').length;
+
+  const toggleDesktopSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     setSidebarOpen(false);
+    setAccountMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
     if (!sidebarOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const focusTimer = window.setTimeout(() => drawerCloseBtnRef.current?.focus(), 20);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSidebarOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.clearTimeout(focusTimer);
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [sidebarOpen]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const navGroups: AdminNavGroup[] = [
     {
@@ -131,11 +179,11 @@ export const AdminLayout: React.FC = () => {
   const adminName = currentAdmin?.ten_dang_nhap || 'Admin';
   const adminInitial = adminName.charAt(0).toUpperCase();
 
-  const renderSidebarContent = (compact = false) => (
+  const renderSidebarContent = (compact = false, isDrawer = false) => (
     <div className="flex h-full flex-col bg-white text-stone-800">
       {/* Brand Header */}
       <div
-        className={`flex h-16 items-center border-b border-stone-200/80 ${
+        className={`flex h-16 shrink-0 items-center border-b border-stone-200/80 ${
           compact ? 'justify-center px-2' : 'justify-between gap-3 px-4'
         }`}
       >
@@ -164,21 +212,24 @@ export const AdminLayout: React.FC = () => {
           )}
         </Link>
 
-        {!compact && (
+        {isDrawer && (
           <button
+            ref={drawerCloseBtnRef}
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
             onClick={() => setSidebarOpen(false)}
             aria-label="Đóng menu quản trị"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         )}
       </div>
 
       {/* Grouped Navigation */}
       <nav
-        className={`flex-1 space-y-5 overflow-y-auto py-4 ${compact ? 'px-2' : 'px-3'}`}
+        className={`flex-1 space-y-5 py-4 ${
+          compact ? 'overflow-visible px-2' : 'overflow-y-auto px-3'
+        }`}
         aria-label="Menu quản trị"
       >
         {navGroups.map((group) => (
@@ -195,14 +246,13 @@ export const AdminLayout: React.FC = () => {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  title={compact ? item.label : undefined}
                   aria-label={compact ? item.label : undefined}
                   className={({ isActive }) =>
-                    `relative flex items-center rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
-                      compact ? 'h-10 justify-center px-0' : 'gap-2.5 px-3 py-2'
+                    `group relative flex items-center rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
+                      compact ? 'h-10 justify-center px-0' : 'gap-2.5 px-3 py-2.5 md:py-2'
                     } ${
                       isActive
-                        ? 'bg-brand-50 text-brand-700 font-bold ring-1 ring-brand-200/70'
+                        ? 'bg-brand-50 text-brand-700 font-bold ring-1 ring-brand-200/70 before:absolute before:left-0 before:inset-y-1.5 before:w-1 before:rounded-r-full before:bg-brand-600'
                         : 'font-medium text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
                     }`
                   }
@@ -222,6 +272,15 @@ export const AdminLayout: React.FC = () => {
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   )}
+                  {compact && (
+                    <span
+                      role="tooltip"
+                      className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                    >
+                      {item.label}
+                      {item.badge !== undefined && item.badge > 0 ? ` (${item.badge})` : ''}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -230,9 +289,9 @@ export const AdminLayout: React.FC = () => {
       </nav>
 
       {/* Footer User & Quick Links */}
-      <div className={`space-y-2 border-t border-stone-200/80 ${compact ? 'p-2' : 'p-3'}`}>
+      <div className={`shrink-0 space-y-2 border-t border-stone-200/80 ${compact ? 'p-2' : 'p-3'}`}>
         {!compact && (
-          <div className="flex items-center gap-2.5 rounded-lg bg-stone-50 px-2.5 py-2 border border-stone-200/70">
+          <div className="flex items-center gap-2.5 rounded-lg border border-stone-200/70 bg-stone-50 px-2.5 py-2">
             <span
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-xs font-extrabold text-white"
               aria-hidden="true"
@@ -248,9 +307,8 @@ export const AdminLayout: React.FC = () => {
 
         <Link
           to="/"
-          title="Xem trang bán hàng"
-          aria-label="Xem trang bán hàng"
-          className={`flex h-9 w-full items-center justify-center rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:bg-brand-50/40 hover:text-brand-700 ${
+          aria-label="Xem cửa hàng"
+          className={`group relative flex h-10 md:h-9 w-full items-center justify-center rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:bg-brand-50/40 hover:text-brand-700 ${
             compact ? 'px-0' : 'gap-2 px-3'
           }`}
         >
@@ -261,19 +319,34 @@ export const AdminLayout: React.FC = () => {
               <ExternalLink size={12} className="text-stone-400" aria-hidden="true" />
             </>
           )}
+          {compact && (
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+            >
+              Xem cửa hàng
+            </span>
+          )}
         </Link>
 
         <button
           type="button"
-          title={`Đăng xuất (${adminName})`}
           aria-label="Đăng xuất quản trị"
-          className={`flex h-9 w-full items-center justify-center rounded-lg border border-red-200/80 bg-red-50/60 text-xs font-semibold text-red-700 transition-colors hover:bg-red-600 hover:border-red-600 hover:text-white ${
+          className={`group relative flex h-10 md:h-9 w-full items-center justify-center rounded-lg border border-red-200/80 bg-red-50/60 text-xs font-semibold text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white ${
             compact ? 'px-0' : 'gap-2 px-3'
           }`}
           onClick={() => setConfirmLogout(true)}
         >
           <LogOut size={15} aria-hidden="true" />
           {!compact && <span className="truncate">Đăng xuất</span>}
+          {compact && (
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+            >
+              Đăng xuất ({adminName})
+            </span>
+          )}
         </button>
       </div>
     </div>
@@ -281,21 +354,21 @@ export const AdminLayout: React.FC = () => {
 
   return (
     <div className="admin-shell flex min-h-screen bg-[#f6f7f5] text-stone-900">
-      {/* Tablet (md) Icon-Only Sidebar */}
-      <aside className="hidden md:block lg:hidden sticky top-0 h-screen w-16 shrink-0 border-r border-stone-200/90">
-        {renderSidebarContent(true)}
+      {/* Tablet (md: 768px–1023px) Icon-Only Sidebar */}
+      <aside className="hidden md:block lg:hidden sticky top-0 z-40 h-screen w-16 shrink-0 border-r border-stone-200/90">
+        {renderSidebarContent(true, false)}
       </aside>
 
-      {/* Desktop (lg+) Collapsible Sidebar */}
+      {/* Desktop (lg+: 1024px+) Collapsible Sidebar with persisted preference */}
       <aside
-        className={`hidden lg:block sticky top-0 h-screen shrink-0 border-r border-stone-200/90 transition-[width] duration-200 ${
+        className={`hidden lg:block sticky top-0 z-40 h-screen shrink-0 border-r border-stone-200/90 transition-[width] duration-200 ease-out ${
           sidebarCollapsed ? 'w-16' : 'w-64'
         }`}
       >
-        {renderSidebarContent(sidebarCollapsed)}
+        {renderSidebarContent(sidebarCollapsed, false)}
       </aside>
 
-      {/* Mobile (< md) Slide-Over Drawer */}
+      {/* Mobile (< md: 320px–767px) Off-Canvas Drawer */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-50 md:hidden"
@@ -309,30 +382,33 @@ export const AdminLayout: React.FC = () => {
             aria-hidden="true"
           />
           <aside className="fixed inset-y-0 left-0 z-10 w-72 max-w-[85vw] shadow-xl">
-            {renderSidebarContent(false)}
+            {renderSidebarContent(false, true)}
           </aside>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-stone-200/90 bg-white/95 px-4 sm:px-6 backdrop-blur">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* Main Content Area — Synchronized width, zero horizontal overflow */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 sm:gap-3 border-b border-stone-200/90 bg-white/95 px-3 sm:px-6 backdrop-blur">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            {/* Mobile Drawer Trigger (44px touch target) */}
             <button
               type="button"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 md:hidden"
+              className="inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 md:hidden"
               onClick={() => setSidebarOpen(true)}
               aria-expanded={sidebarOpen}
               aria-label="Mở menu quản trị"
             >
-              <Menu size={16} aria-hidden="true" />
-              <span>Menu</span>
+              <Menu size={18} aria-hidden="true" />
+              <span className="hidden xs:inline">Menu</span>
             </button>
 
+            {/* Desktop Sidebar Collapse Toggle */}
             <button
               type="button"
-              className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-              onClick={() => setSidebarCollapsed((c) => !c)}
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-500 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              onClick={toggleDesktopSidebar}
+              aria-expanded={!sidebarCollapsed}
               aria-label={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
               title={sidebarCollapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
             >
@@ -341,16 +417,19 @@ export const AdminLayout: React.FC = () => {
 
             {/* Breadcrumbs + Active Page Title */}
             <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-stone-400">
+              <nav
+                aria-label="Breadcrumb"
+                className="hidden sm:flex items-center gap-1.5 text-[11px] font-medium text-stone-400"
+              >
                 {breadcrumbs.map((crumb, idx) => (
                   <React.Fragment key={`${crumb.label}-${idx}`}>
                     {idx > 0 && <span aria-hidden="true">/</span>}
                     {crumb.to ? (
-                      <Link to={crumb.to} className="hover:text-brand-700 transition-colors">
+                      <Link to={crumb.to} className="truncate hover:text-brand-700 transition-colors">
                         {crumb.label}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-stone-600">{crumb.label}</span>
+                      <span className="truncate font-semibold text-stone-600">{crumb.label}</span>
                     )}
                   </React.Fragment>
                 ))}
@@ -361,11 +440,11 @@ export const AdminLayout: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {pendingOrderCount > 0 && (
               <Link
                 to="/admin/xac-nhan-don"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                className="inline-flex h-10 md:h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 sm:px-3 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
                 title="Đơn hàng chờ xác nhận"
               >
                 <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -379,21 +458,83 @@ export const AdminLayout: React.FC = () => {
 
             <Link
               to="/"
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:text-brand-700"
+              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:text-brand-700"
             >
               <Store size={14} aria-hidden="true" />
               <span>Cửa hàng</span>
             </Link>
 
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-50 px-3 text-xs font-bold text-brand-700 ring-1 ring-brand-200/80">
-              <Shield size={13} aria-hidden="true" />
-              <span>{adminName}</span>
-            </span>
+            {/* Account Dropdown Menu */}
+            <div className="relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Menu tài khoản quản trị"
+                className="inline-flex h-10 md:h-9 items-center gap-1.5 rounded-lg border border-brand-200/80 bg-brand-50 px-2.5 sm:px-3 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-brand-600 text-[10px] font-extrabold text-white">
+                  {adminInitial}
+                </span>
+                <span className="hidden sm:inline max-w-[110px] truncate">{adminName}</span>
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform duration-150 ${accountMenuOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Tùy chọn tài khoản"
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg"
+                >
+                  <div className="border-b border-stone-100 px-3 py-2">
+                    <div className="truncate text-xs font-bold text-stone-900">{adminName}</div>
+                    <div className="text-[11px] text-stone-500">Nguồn: {dataSourceLabel}</div>
+                  </div>
+                  <div className="py-1">
+                    <Link
+                      to="/"
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 hover:text-brand-700"
+                    >
+                      <Store size={14} aria-hidden="true" />
+                      <span>Xem trang cửa hàng</span>
+                    </Link>
+                    <Link
+                      to="/admin/quan-tri-vien"
+                      role="menuitem"
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 hover:text-brand-700"
+                    >
+                      <Shield size={14} aria-hidden="true" />
+                      <span>Tài khoản quản trị</span>
+                    </Link>
+                  </div>
+                  <div className="border-t border-stone-100 pt-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setConfirmLogout(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <LogOut size={14} aria-hidden="true" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6">
-          <div className="mx-auto max-w-screen-2xl">
+        <main className="flex-1 p-3 sm:p-5 lg:p-6">
+          <div className="mx-auto w-full max-w-screen-2xl">
             <Outlet />
           </div>
         </main>
@@ -403,7 +544,7 @@ export const AdminLayout: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-[1200] rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-xs font-semibold text-white shadow-lg"
+          className="fixed bottom-4 right-4 left-4 sm:left-auto z-[1200] rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-center sm:text-left text-xs font-semibold text-white shadow-lg"
         >
           {toast}
         </div>

@@ -273,10 +273,9 @@ export function AdminSortControl<K extends string>({
   const isText = (activeOpt?.type ?? 'text') === 'text';
 
   return (
-    <div className="inline-flex flex-wrap items-center gap-1.5">
+    <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
       <select
-        className="form-select"
-        style={{ width: 'auto', minWidth: 150 }}
+        className="h-10 sm:h-9 w-full sm:w-auto rounded-lg border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-800 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         value={sortKey}
         onChange={(e) => onChangeKey(e.target.value as K)}
         aria-label="Chọn cột sắp xếp"
@@ -288,8 +287,7 @@ export function AdminSortControl<K extends string>({
         ))}
       </select>
       <select
-        className="form-select"
-        style={{ width: 'auto', minWidth: 126 }}
+        className="h-10 sm:h-9 w-full sm:w-auto rounded-lg border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-800 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         value={sortDir}
         onChange={(e) => onChangeDir(e.target.value as SortDirection)}
         aria-label="Chọn chiều sắp xếp"

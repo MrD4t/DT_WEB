@@ -513,22 +513,26 @@ export const AdminStockImportPage: React.FC = () => {
       )}
 
       {/* Filter & Sort Toolbar (Shared for both tabs) */}
-      <div className="card p-3.5">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row">
-            <div className="admin-url-input-wrap flex-1">
-              <span className="admin-url-input-icon">
-                <Search size={15} />
-              </span>
+      <div className="rounded-xl border border-stone-200/90 bg-white p-3.5 shadow-2xs">
+        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+                aria-hidden="true"
+              />
               <input
-                className="form-input"
+                type="search"
+                className="h-10 sm:h-9 w-full rounded-lg border border-stone-300 bg-white pl-9 pr-3 text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm mã quy cách, SKU, tên sản phẩm..."
+                aria-label="Tìm mã quy cách, SKU hoặc tên sản phẩm"
               />
             </div>
             <select
-              className="form-select sm:w-48"
+              className="h-10 sm:h-9 w-full sm:w-48 shrink-0 rounded-lg border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-800 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
               value={catFilter}
               onChange={(e) => setCatFilter(e.target.value)}
               aria-label="Lọc theo danh mục"
@@ -542,13 +546,15 @@ export const AdminStockImportPage: React.FC = () => {
             </select>
           </div>
 
-          <AdminSortControl
-            options={INVENTORY_SORT_OPTIONS}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onChangeKey={setSortKey}
-            onChangeDir={setSortDir}
-          />
+          <div className="shrink-0">
+            <AdminSortControl
+              options={INVENTORY_SORT_OPTIONS}
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onChangeKey={setSortKey}
+              onChangeDir={setSortDir}
+            />
+          </div>
         </div>
       </div>
 

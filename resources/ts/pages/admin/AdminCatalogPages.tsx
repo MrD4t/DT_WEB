@@ -923,16 +923,16 @@ export const AdminProductFormPage: React.FC = () => {
             </div>
             <div className="form-group">
               <label className="form-label">Mô tả</label>
-              <textarea className="form-input" rows={3} value={moTa} onChange={(e) => setMoTa(e.target.value)} />
+              <textarea className="form-textarea" rows={3} value={moTa} onChange={(e) => setMoTa(e.target.value)} />
             </div>
             <div className="form-grid-2">
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Thành phần</label>
-                <textarea className="form-input" rows={3} value={thanhPhan} onChange={(e) => setThanhPhan(e.target.value)} />
+                <textarea className="form-textarea" rows={3} value={thanhPhan} onChange={(e) => setThanhPhan(e.target.value)} />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Cách dùng</label>
-                <textarea className="form-input" rows={3} value={cachDung} onChange={(e) => setCachDung(e.target.value)} />
+                <textarea className="form-textarea" rows={3} value={cachDung} onChange={(e) => setCachDung(e.target.value)} />
               </div>
             </div>
           </div>
@@ -1781,7 +1781,7 @@ export const AdminCategoryFormPage: React.FC = () => {
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Mô tả danh mục</label>
               <textarea
-                className="form-input"
+                className="form-textarea"
                 rows={4}
                 placeholder="Nhập mô tả chi tiết cho danh mục"
                 value={moTa}

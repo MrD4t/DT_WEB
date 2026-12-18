@@ -744,7 +744,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Charts Row 1: Revenue/Orders Bar Chart (8 cols) + Order Status Donut (4 cols) */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12" aria-label="Biểu đồ phân tích doanh thu và đơn hàng">
         {/* Bar Chart */}
-        <div className="flex flex-col rounded-xl border border-stone-200/90 bg-white p-5 xl:col-span-8">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5 xl:col-span-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-stone-900">
@@ -900,7 +900,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Order Status Donut */}
-        <div className="flex flex-col rounded-xl border border-stone-200/90 bg-white p-5 xl:col-span-4">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5 xl:col-span-4">
           <div>
             <h2 className="text-base font-bold text-stone-900">Phân bổ trạng thái đơn COD</h2>
             <p className="mt-0.5 text-xs text-stone-500">
@@ -989,7 +989,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Analytics Row 2: Category Performance + Top Selling Products */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Hiệu suất danh mục và sản phẩm bán chạy">
         {/* Category Horizontal Bar Ranking */}
-        <div className="rounded-xl border border-stone-200/90 bg-white p-5">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-stone-900">Doanh thu theo danh mục</h2>
@@ -1044,7 +1044,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Top Selling Products */}
-        <div className="rounded-xl border border-stone-200/90 bg-white p-5">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-stone-900">Top sản phẩm bán chạy</h2>
@@ -1123,7 +1123,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Operations Row: Full-Featured Orders Table (8 cols) + Tabbed Stock/Marketing Panel (4 cols) */}
       <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12" aria-label="Bảng đơn hàng và điều phối kho">
         {/* Recent Orders Data Table */}
-        <div className="overflow-hidden rounded-xl border border-stone-200/90 bg-white xl:col-span-8">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white xl:col-span-8">
           {/* Table Toolbar */}
           <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex items-center gap-2.5">
@@ -1474,7 +1474,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Right Sticky Panel: Marketing, Customers & Warehouse Quick Actions */}
-        <div className="rounded-xl border border-stone-200/90 bg-white p-5 xl:col-span-4 xl:sticky xl:top-20 space-y-4">
+        <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5 xl:col-span-4 xl:sticky xl:top-20 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="inline-flex items-center gap-1.5 text-base font-bold text-stone-900">
               <Percent size={16} className="text-brand-600" aria-hidden="true" />

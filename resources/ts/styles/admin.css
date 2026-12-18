@@ -58,6 +58,15 @@
   color: var(--admin-text);
   font-size: 14px;
   line-height: 1.5;
+  overflow-x: clip;
+  scroll-padding-top: 80px;
+}
+
+.admin-shell .card,
+.admin-shell .admin-detail-main,
+.admin-shell .admin-sticky-col {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-shell .admin-page {
@@ -280,9 +289,13 @@
   padding: 0 12px;
 }
 
-.admin-shell .form-textarea {
+.admin-shell .form-textarea,
+.admin-shell textarea.form-input {
+  height: auto;
+  min-height: 84px;
   padding: 10px 12px;
   line-height: 1.5;
+  resize: vertical;
 }
 
 .admin-shell .form-input::placeholder,
@@ -460,16 +473,55 @@
   color: #ffffff;
 }
 
-/* Responsive Adjustments */
+/* Responsive Adjustments (Mobile-First 320px → 1440px) */
 @media (max-width: 1024px) {
   .admin-shell .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+@media (max-width: 767px) {
+  .admin-shell .btn,
+  .admin-shell .form-input,
+  .admin-shell .form-select {
+    min-height: 44px;
+  }
+
+  .admin-shell .btn-sm {
+    min-height: 38px;
+  }
+
+  .admin-shell .admin-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .admin-shell .form-grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-shell .admin-promo-toolbar,
+  .admin-shell .admin-promo-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-shell .admin-url-group {
+    flex-direction: column;
+  }
+}
+
 @media (max-width: 640px) {
+  .admin-shell .admin-page {
+    gap: 14px;
+  }
+
   .admin-shell .admin-page-head {
-    padding: 14px 16px;
+    padding: 14px;
+  }
+
+  .admin-shell .admin-page-actions {
+    width: 100%;
   }
 
   .admin-shell .kpi-grid {
@@ -477,6 +529,21 @@
   }
 
   .admin-shell .admin-card-pad {
-    padding: 16px;
+    padding: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-shell .admin-order-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell *,
+  .admin-shell *::before,
+  .admin-shell *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

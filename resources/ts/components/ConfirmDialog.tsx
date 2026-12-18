@@ -43,7 +43,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       aria-label={title}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-xl"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -57,17 +57,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
         <h3 className="text-base font-bold text-stone-900">{title}</h3>
         <div className="mt-1.5 text-sm leading-relaxed text-stone-600">{description}</div>
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
-            className="inline-flex h-9 items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-50"
+            className="inline-flex h-11 sm:h-9 w-full sm:w-auto items-center justify-center rounded-lg border border-stone-300 bg-white px-4 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
             onClick={onCancel}
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            className={`inline-flex h-9 items-center justify-center rounded-lg px-4 text-xs font-bold text-white transition-colors ${
+            className={`inline-flex h-11 sm:h-9 w-full sm:w-auto items-center justify-center rounded-lg px-4 text-xs font-bold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
               variant === 'danger'
                 ? 'bg-red-600 hover:bg-red-700'
                 : 'bg-brand-600 hover:bg-brand-700'

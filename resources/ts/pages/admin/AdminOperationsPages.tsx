@@ -2244,7 +2244,7 @@ export const AdminJsonDatabasePage: React.FC = () => {
 
       <div className="card" style={{ padding: 16, display: 'grid', gap: 12 }}>
         <textarea
-          className="form-input"
+          className="form-textarea"
           rows={20}
           style={{ fontFamily: 'Consolas, monospace', fontSize: '0.82rem', lineHeight: 1.5 }}
           value={rawJson}
