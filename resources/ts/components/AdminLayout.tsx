@@ -123,7 +123,7 @@ export const AdminLayout: React.FC = () => {
           badge: pendingOrderCount,
         },
         { to: '/admin/don-hang', label: 'Đơn hàng COD', icon: <ReceiptText size={17} /> },
-        { to: '/admin/nhap-hang', label: 'Quản lý kho', icon: <PackagePlus size={17} /> },
+        { to: '/admin/quan-ly-kho', label: 'Quản lý kho', icon: <PackagePlus size={17} /> },
       ],
     },
     {
@@ -163,6 +163,10 @@ export const AdminLayout: React.FC = () => {
     const subSegment = pathname.slice(activeNav.to.length + 1);
     if (subSegment === 'them') {
       crumbs.push({ label: 'Thêm mới' });
+    } else if (subSegment === 'dieu-chinh') {
+      crumbs.push({ label: 'Điều chỉnh tồn kho' });
+    } else if (subSegment === 'nhap-kho') {
+      crumbs.push({ label: 'Nhập kho' });
     } else if (subSegment) {
       crumbs.push({ label: `Chi tiết #${subSegment}` });
     }

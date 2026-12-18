@@ -593,7 +593,7 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
 
           <Link
-            to="/admin/nhap-hang"
+            to="/admin/quan-ly-kho"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-bold text-stone-700 transition-colors hover:border-brand-500 hover:text-brand-700"
           >
             <PackagePlus size={15} aria-hidden="true" />
@@ -1536,7 +1536,7 @@ export const AdminDashboardPage: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Link
-              to="/admin/nhap-hang"
+              to="/admin/quan-ly-kho"
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-bold text-stone-700 hover:border-brand-500 hover:text-brand-700"
             >
               <PackagePlus size={14} aria-hidden="true" /> Quản lý kho

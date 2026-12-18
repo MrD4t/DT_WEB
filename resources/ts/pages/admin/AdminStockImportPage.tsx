@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import {
   Boxes,
@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -34,9 +35,15 @@ import {
   productBelongsToCategory,
 } from '../../utils/format';
 
+export type WarehouseMode = 'overview' | 'adjust' | 'import';
+
 interface DraftImportLine {
   ma_quy_cach: number;
   so_luong_nhap: number;
+}
+
+interface WarehouseLocationState {
+  preselectVariantId?: number;
 }
 
 type InventorySortKey = 'sku' | 'name' | 'variant' | 'price' | 'stock';
@@ -48,6 +55,21 @@ const INVENTORY_SORT_OPTIONS: SortColumnOption<InventorySortKey>[] = [
   { key: 'price', label: 'Giá bán', type: 'number' },
   { key: 'stock', label: 'Số lượng tồn', type: 'number' },
 ];
+
+const MODE_META: Record<WarehouseMode, { title: string; subtitle: string }> = {
+  overview: {
+    title: 'Quản lý kho',
+    subtitle: 'Xem danh sách sản phẩm trong kho, giá bán và số lượng tồn kho hiện tại theo từng quy cách',
+  },
+  adjust: {
+    title: 'Điều chỉnh tồn kho',
+    subtitle: 'Cập nhật trực tiếp số lượng tồn kho cho từng quy cách sản phẩm sau khi kiểm kê',
+  },
+  import: {
+    title: 'Nhập kho hàng hóa',
+    subtitle: 'Chọn quy cách sản phẩm hoặc tải file Excel để cộng thêm số lượng vào tồn kho hiện tại',
+  },
+};
 
 function parsePositiveIntInput(raw: string): number {
   const digits = raw.replace(/[^0-9]/g, '').replace(/^0+/, '');
@@ -96,20 +118,22 @@ const QTY_HEADER_KEYS = new Set([
   'quantity',
 ]);
 
-export const AdminStockImportPage: React.FC = () => {
+export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode = 'overview' }) => {
   const { db, importVariantStock, updateVariantStock, showToast } = useStore();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<'inventory' | 'import'>('inventory');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [sortKey, setSortKey] = useState<InventorySortKey>('name');
   const [sortDir, setSortDir] = useState<SortDirection>('asc');
 
-  // Draft stock edits per ma_quy_cach
+  // Draft stock edits per ma_quy_cach (used on /admin/quan-ly-kho/dieu-chinh)
   const [stockDrafts, setStockDrafts] = useState<Record<number, number>>({});
 
-  // Import tab state
+  // Import state (used on /admin/quan-ly-kho/nhap-kho)
   const [lines, setLines] = useState<DraftImportLine[]>([]);
   const [error, setError] = useState('');
   const [excelNotice, setExcelNotice] = useState<{
@@ -117,6 +141,26 @@ export const AdminStockImportPage: React.FC = () => {
     skippedWarnings: string[];
   } | null>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
+
+  // Sync ?q= query param when navigating to /admin/quan-ly-kho/dieu-chinh?q=<sku>
+  useEffect(() => {
+    const qParam = searchParams.get('q');
+    if (qParam !== null) {
+      setSearch(qParam);
+    }
+  }, [searchParams]);
+
+  // Preselect variant if navigated from overview with state.preselectVariantId
+  useEffect(() => {
+    if (mode !== 'import') return;
+    const state = location.state as WarehouseLocationState | null;
+    const variantId = state?.preselectVariantId;
+    if (!variantId) return;
+    setLines((prev) => {
+      if (prev.some((l) => l.ma_quy_cach === variantId)) return prev;
+      return [...prev, { ma_quy_cach: variantId, so_luong_nhap: 1 }];
+    });
+  }, [mode, location.state]);
 
   const variantCatalog = useMemo(() => {
     const productMap = new Map(db.san_pham.map((p) => [p.ma_san_pham, p]));
@@ -164,6 +208,18 @@ export const AdminStockImportPage: React.FC = () => {
     [db.quy_cach]
   );
 
+  const dirtyDraftEntries = useMemo(() => {
+    const variantById = new Map(db.quy_cach.map((q) => [q.ma_quy_cach, q]));
+    return Object.entries(stockDrafts)
+      .map(([idStr, nextVal]) => {
+        const id = Number(idStr);
+        const qc = variantById.get(id);
+        if (!qc || qc.so_luong_ton === nextVal) return null;
+        return { ma_quy_cach: id, actual: qc.so_luong_ton, nextVal };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [db.quy_cach, stockDrafts]);
+
   const selectedIds = useMemo(() => new Set(lines.map((l) => l.ma_quy_cach)), [lines]);
 
   const resolvedLines = useMemo(
@@ -201,6 +257,15 @@ export const AdminStockImportPage: React.FC = () => {
     });
   };
 
+  const handleSaveAllStocks = () => {
+    if (dirtyDraftEntries.length === 0) return;
+    dirtyDraftEntries.forEach(({ ma_quy_cach, nextVal }) => {
+      updateVariantStock(ma_quy_cach, nextVal);
+    });
+    setStockDrafts({});
+    showToast(`Đã lưu điều chỉnh tồn kho cho ${dirtyDraftEntries.length} quy cách`);
+  };
+
   const handleResetDraft = (maQuyCach: number) => {
     setStockDrafts((prev) => {
       const next = { ...prev };
@@ -210,10 +275,12 @@ export const AdminStockImportPage: React.FC = () => {
   };
 
   // Import lines helpers
-  const addLine = (maQuyCach: number) => {
+  const toggleLine = (maQuyCach: number) => {
     setError('');
     setLines((prev) => {
-      if (prev.some((l) => l.ma_quy_cach === maQuyCach)) return prev;
+      if (prev.some((l) => l.ma_quy_cach === maQuyCach)) {
+        return prev.filter((l) => l.ma_quy_cach !== maQuyCach);
+      }
       return [...prev, { ma_quy_cach: maQuyCach, so_luong_nhap: 1 }];
     });
   };
@@ -248,9 +315,9 @@ export const AdminStockImportPage: React.FC = () => {
     });
     ws['!cols'] = [{ wch: 16 }, { wch: 16 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'NhapHang');
-    XLSX.writeFile(wb, 'mau-nhap-hang.xlsx');
-    showToast('Đã tải file Excel mẫu (mau-nhap-hang.xlsx)');
+    XLSX.utils.book_append_sheet(wb, ws, 'NhapKho');
+    XLSX.writeFile(wb, 'mau-nhap-kho.xlsx');
+    showToast('Đã tải file Excel mẫu (mau-nhap-kho.xlsx)');
   };
 
   const handleImportExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -357,7 +424,6 @@ export const AdminStockImportPage: React.FC = () => {
         addedCount: importedMap.size,
         skippedWarnings,
       });
-      setActiveTab('import');
       showToast(`Đã nạp ${importedMap.size} quy cách từ file Excel`);
     } catch {
       setError('Không thể đọc file Excel. Vui lòng kiểm tra định dạng .xlsx, .xls hoặc .csv.');
@@ -396,38 +462,70 @@ export const AdminStockImportPage: React.FC = () => {
     setExcelNotice(null);
   };
 
+  const meta = MODE_META[mode];
+
   return (
     <div className="admin-page">
       {/* Page Header */}
       <div className="admin-page-head">
         <div>
-          <h1>Quản lý kho</h1>
-          <p className="admin-page-subtitle">
-            Theo dõi số lượng tồn kho, chỉnh sửa trực tiếp tồn kho sản phẩm và nhập hàng thủ công hoặc qua file Excel
-          </p>
+          <h1>{meta.title}</h1>
+          <p className="admin-page-subtitle">{meta.subtitle}</p>
         </div>
         <div className="admin-page-actions">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            hidden
-            onChange={handleImportExcelFile}
-          />
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={handleDownloadSampleExcel}
-          >
-            <Download size={14} /> File mẫu Excel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} /> Nhập file Excel
-          </button>
+          {mode === 'import' && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                hidden
+                onChange={handleImportExcelFile}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={handleDownloadSampleExcel}
+              >
+                <Download size={14} /> File mẫu Excel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={14} /> Nhập file Excel
+              </button>
+            </>
+          )}
+          {mode === 'adjust' && dirtyDraftEntries.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setStockDrafts({})}
+              >
+                <RotateCcw size={14} /> Hoàn tác tất cả
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleSaveAllStocks}
+              >
+                <Save size={14} /> Lưu tất cả ({dirtyDraftEntries.length})
+              </button>
+            </>
+          )}
+          {mode === 'overview' && (
+            <>
+              <Link to="/admin/quan-ly-kho/dieu-chinh" className="btn btn-outline btn-sm">
+                <SlidersHorizontal size={14} /> Điều chỉnh tồn kho
+              </Link>
+              <Link to="/admin/quan-ly-kho/nhap-kho" className="btn btn-primary btn-sm">
+                <PackagePlus size={14} /> Nhập kho
+              </Link>
+            </>
+          )}
           <Link to="/admin/quan-ly-san-pham" className="btn btn-outline btn-sm">
             Sản phẩm
           </Link>
@@ -454,47 +552,54 @@ export const AdminStockImportPage: React.FC = () => {
         />
       </div>
 
-      {/* Mode Tabs */}
+      {/* 3-Page Sub-Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold shadow-2xs"
-          role="tablist"
-          aria-label="Chế độ quản lý kho"
+        <nav
+          className="inline-flex flex-wrap rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold shadow-2xs"
+          aria-label="Điều hướng Quản lý kho"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'inventory'}
-            onClick={() => setActiveTab('inventory')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
-              activeTab === 'inventory'
-                ? 'bg-brand-600 text-white'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
+          <NavLink
+            to="/admin/quan-ly-kho"
+            end
+            className={({ isActive }) =>
+              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
+                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              }`
+            }
           >
             <Boxes size={14} aria-hidden="true" />
-            <span>Tồn kho &amp; Điều chỉnh ({variantCatalog.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'import'}
-            onClick={() => setActiveTab('import')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
-              activeTab === 'import'
-                ? 'bg-brand-600 text-white'
-                : 'text-stone-600 hover:text-stone-900'
-            }`}
+            <span>Tồn kho ({variantCatalog.length})</span>
+          </NavLink>
+          <NavLink
+            to="/admin/quan-ly-kho/dieu-chinh"
+            className={({ isActive }) =>
+              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
+                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              }`
+            }
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>
+              Điều chỉnh tồn kho{dirtyDraftEntries.length > 0 ? ` (${dirtyDraftEntries.length})` : ''}
+            </span>
+          </NavLink>
+          <NavLink
+            to="/admin/quan-ly-kho/nhap-kho"
+            className={({ isActive }) =>
+              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
+                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              }`
+            }
           >
             <PackagePlus size={14} aria-hidden="true" />
-            <span>Nhập kho {resolvedLines.length > 0 ? `(${resolvedLines.length})` : ''}</span>
-          </button>
-        </div>
+            <span>Nhập kho{resolvedLines.length > 0 ? ` (${resolvedLines.length})` : ''}</span>
+          </NavLink>
+        </nav>
       </div>
 
       {error && <AdminAlert variant="error">{error}</AdminAlert>}
 
-      {excelNotice && (
+      {mode === 'import' && excelNotice && (
         <AdminAlert variant="success" onDismiss={() => setExcelNotice(null)}>
           <div className="font-semibold">
             Đã nạp {excelNotice.addedCount} quy cách từ file Excel vào danh sách nhập kho. Kiểm tra lại và nhấn XÁC NHẬN NHẬP KHO.
@@ -512,7 +617,7 @@ export const AdminStockImportPage: React.FC = () => {
         </AdminAlert>
       )}
 
-      {/* Filter & Sort Toolbar (Shared for both tabs) */}
+      {/* Filter & Sort Toolbar (Shared across all 3 pages) */}
       <div className="rounded-xl border border-stone-200/90 bg-white p-3.5 shadow-2xs">
         <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
@@ -558,8 +663,202 @@ export const AdminStockImportPage: React.FC = () => {
         </div>
       </div>
 
-      {/* TAB 1: INVENTORY TABLE & DIRECT STOCK EDIT */}
-      {activeTab === 'inventory' ? (
+      {/* PAGE 1: /admin/quan-ly-kho — XEM SẢN PHẨM TRONG KHO & TỒN KHO */}
+      {mode === 'overview' && (
+        <>
+          <div className="card table-wrap admin-desktop-table">
+            <table className="data-table admin-table">
+              <thead>
+                <tr>
+                  <SortableTh
+                    label="SKU"
+                    sortKey="sku"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={handleSortCol}
+                    style={{ width: 130 }}
+                  />
+                  <SortableTh
+                    label={`Sản phẩm (${filteredCatalog.length})`}
+                    sortKey="name"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={handleSortCol}
+                  />
+                  <SortableTh
+                    label="Quy cách"
+                    sortKey="variant"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={handleSortCol}
+                    style={{ width: 170 }}
+                  />
+                  <SortableTh
+                    label="Giá bán"
+                    sortKey="price"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={handleSortCol}
+                    align="right"
+                    style={{ width: 130 }}
+                  />
+                  <SortableTh
+                    label="Tồn kho"
+                    sortKey="stock"
+                    activeKey={sortKey}
+                    direction={sortDir}
+                    onSort={handleSortCol}
+                    align="right"
+                    style={{ width: 120 }}
+                  />
+                  <th style={{ textAlign: 'right', width: 210 }}>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCatalog.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      style={{ textAlign: 'center', padding: 28, color: 'var(--admin-text-muted)' }}
+                    >
+                      Không tìm thấy quy cách sản phẩm phù hợp.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCatalog.map(({ qc, sp }) => (
+                    <tr key={qc.ma_quy_cach}>
+                      <td className="whitespace-nowrap">
+                        <code className="font-mono text-xs font-bold text-stone-800">{qc.sku}</code>
+                        <div className="text-[11px] text-stone-400">#{qc.ma_quy_cach}</div>
+                      </td>
+                      <td>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <img
+                            src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
+                            alt={`${sp.ten_san_pham} - ${qc.ten_quy_cach}`}
+                            onError={handleImageError}
+                            className="h-10 w-10 shrink-0 rounded-md border border-stone-200 object-cover"
+                          />
+                          <Link
+                            to={`/admin/quan-ly-san-pham/${sp.ma_san_pham}`}
+                            className="line-clamp-1 font-bold text-stone-900 hover:text-brand-700"
+                          >
+                            {sp.ten_san_pham}
+                          </Link>
+                        </div>
+                      </td>
+                      <td className="text-xs font-medium text-stone-600">{qc.ten_quy_cach}</td>
+                      <td className="whitespace-nowrap text-right font-bold text-stone-900 tabular-nums">
+                        {formatVND(qc.gia_ban)}
+                      </td>
+                      <td className="whitespace-nowrap text-right">
+                        {qc.so_luong_ton === 0 ? (
+                          <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 tabular-nums">
+                            0 (Hết hàng)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-xs font-bold text-stone-900 tabular-nums">
+                            {qc.so_luong_ton.toLocaleString('vi-VN')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Link
+                            to={`/admin/quan-ly-kho/dieu-chinh?q=${encodeURIComponent(qc.sku)}`}
+                            className="btn btn-outline btn-sm"
+                          >
+                            <SlidersHorizontal size={13} /> Điều chỉnh
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() =>
+                              navigate('/admin/quan-ly-kho/nhap-kho', {
+                                state: { preselectVariantId: qc.ma_quy_cach },
+                              })
+                            }
+                          >
+                            <PackagePlus size={13} /> Nhập kho
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Overview Cards */}
+          <div className="admin-mobile-cards">
+            {filteredCatalog.length === 0 ? (
+              <div className="card p-6 text-center text-sm text-stone-500">
+                Không tìm thấy quy cách sản phẩm phù hợp.
+              </div>
+            ) : (
+              filteredCatalog.map(({ qc, sp }) => (
+                <div key={qc.ma_quy_cach} className="card space-y-3 p-3.5">
+                  <div className="flex items-start gap-2.5">
+                    <img
+                      src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
+                      alt={sp.ten_san_pham}
+                      onError={handleImageError}
+                      className="h-11 w-11 shrink-0 rounded-md border border-stone-200 object-cover"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={`/admin/quan-ly-san-pham/${sp.ma_san_pham}`}
+                        className="line-clamp-1 block text-sm font-bold text-stone-900 hover:text-brand-700"
+                      >
+                        {sp.ten_san_pham}
+                      </Link>
+                      <div className="text-xs text-stone-500">
+                        <code className="font-mono font-semibold text-stone-700">{qc.sku}</code> ·{' '}
+                        {qc.ten_quy_cach} · {formatVND(qc.gia_ban)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
+                    <div className="text-xs text-stone-600">
+                      Tồn kho:{' '}
+                      <strong
+                        className={`tabular-nums ${
+                          qc.so_luong_ton === 0 ? 'text-red-700' : 'text-stone-900'
+                        }`}
+                      >
+                        {qc.so_luong_ton.toLocaleString('vi-VN')}
+                      </strong>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        to={`/admin/quan-ly-kho/dieu-chinh?q=${encodeURIComponent(qc.sku)}`}
+                        className="btn btn-outline btn-sm"
+                      >
+                        <SlidersHorizontal size={13} /> Điều chỉnh
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() =>
+                          navigate('/admin/quan-ly-kho/nhap-kho', {
+                            state: { preselectVariantId: qc.ma_quy_cach },
+                          })
+                        }
+                      >
+                        <PackagePlus size={13} /> Nhập
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+
+      {/* PAGE 2: /admin/quan-ly-kho/dieu-chinh — ĐIỀU CHỈNH TỒN KHO */}
+      {mode === 'adjust' && (
         <>
           <div className="card table-wrap admin-desktop-table">
             <table className="data-table admin-table">
@@ -589,30 +888,25 @@ export const AdminStockImportPage: React.FC = () => {
                     style={{ width: 165 }}
                   />
                   <SortableTh
-                    label="Giá bán"
-                    sortKey="price"
-                    activeKey={sortKey}
-                    direction={sortDir}
-                    onSort={handleSortCol}
-                    align="right"
-                    style={{ width: 130 }}
-                  />
-                  <SortableTh
-                    label="Tồn kho"
+                    label="Tồn hiện tại"
                     sortKey="stock"
                     activeKey={sortKey}
                     direction={sortDir}
                     onSort={handleSortCol}
-                    align="center"
-                    style={{ width: 190 }}
+                    align="right"
+                    style={{ width: 115 }}
                   />
-                  <th style={{ textAlign: 'right', width: 170 }}>Thao tác</th>
+                  <th style={{ textAlign: 'center', width: 190 }}>Số lượng mới</th>
+                  <th style={{ textAlign: 'right', width: 165 }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredCatalog.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', padding: 28, color: 'var(--admin-text-muted)' }}>
+                    <td
+                      colSpan={6}
+                      style={{ textAlign: 'center', padding: 28, color: 'var(--admin-text-muted)' }}
+                    >
                       Không tìm thấy quy cách sản phẩm phù hợp.
                     </td>
                   </tr>
@@ -620,15 +914,15 @@ export const AdminStockImportPage: React.FC = () => {
                   filteredCatalog.map(({ qc, sp }) => {
                     const draft = getDraftStock(qc.ma_quy_cach, qc.so_luong_ton);
                     const isDirty = draft !== qc.so_luong_ton;
-                    const inImport = selectedIds.has(qc.ma_quy_cach);
+                    const diff = draft - qc.so_luong_ton;
                     return (
-                      <tr key={qc.ma_quy_cach}>
+                      <tr key={qc.ma_quy_cach} className={isDirty ? 'bg-brand-50/30' : undefined}>
                         <td className="whitespace-nowrap">
                           <code className="font-mono text-xs font-bold text-stone-800">{qc.sku}</code>
                           <div className="text-[11px] text-stone-400">#{qc.ma_quy_cach}</div>
                         </td>
                         <td>
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex min-w-0 items-center gap-2.5">
                             <img
                               src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
                               alt={`${sp.ten_san_pham} - ${qc.ten_quy_cach}`}
@@ -644,8 +938,17 @@ export const AdminStockImportPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="text-xs font-medium text-stone-600">{qc.ten_quy_cach}</td>
-                        <td className="whitespace-nowrap text-right font-bold text-stone-900">
-                          {formatVND(qc.gia_ban)}
+                        <td className="whitespace-nowrap text-right font-bold text-stone-700 tabular-nums">
+                          {qc.so_luong_ton.toLocaleString('vi-VN')}
+                          {isDirty && (
+                            <span
+                              className={`ml-1.5 text-[11px] font-bold ${
+                                diff > 0 ? 'text-emerald-700' : 'text-red-700'
+                              }`}
+                            >
+                              ({diff > 0 ? `+${diff}` : diff})
+                            </span>
+                          )}
                         </td>
                         <td className="text-center">
                           <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
@@ -662,7 +965,7 @@ export const AdminStockImportPage: React.FC = () => {
                               inputMode="numeric"
                               aria-label={`Số lượng tồn kho của ${qc.sku}`}
                               className={`h-8 w-16 border-x border-stone-200 bg-white text-center text-xs font-bold outline-none tabular-nums ${
-                                isDirty ? 'text-brand-700 bg-brand-50/50' : 'text-stone-900'
+                                isDirty ? 'bg-brand-50/50 text-brand-700' : 'text-stone-900'
                               }`}
                               value={String(draft)}
                               onChange={(e) =>
@@ -701,24 +1004,7 @@ export const AdminStockImportPage: React.FC = () => {
                                 </button>
                               </>
                             ) : (
-                              <button
-                                type="button"
-                                className={`btn btn-sm ${inImport ? 'btn-primary' : 'btn-outline'}`}
-                                onClick={() => {
-                                  addLine(qc.ma_quy_cach);
-                                  setActiveTab('import');
-                                }}
-                              >
-                                {inImport ? (
-                                  <>
-                                    <Check size={13} /> Trong phiếu nhập
-                                  </>
-                                ) : (
-                                  <>
-                                    <PackagePlus size={13} /> Nhập thêm
-                                  </>
-                                )}
-                              </button>
+                              <span className="text-xs text-stone-400">Chưa thay đổi</span>
                             )}
                           </div>
                         </td>
@@ -730,86 +1016,97 @@ export const AdminStockImportPage: React.FC = () => {
             </table>
           </div>
 
-          {/* Mobile Inventory Cards */}
+          {/* Mobile Adjust Cards */}
           <div className="admin-mobile-cards">
-            {filteredCatalog.map(({ qc, sp }) => {
-              const draft = getDraftStock(qc.ma_quy_cach, qc.so_luong_ton);
-              const isDirty = draft !== qc.so_luong_ton;
-              return (
-                <div key={qc.ma_quy_cach} className="card space-y-3 p-3.5">
-                  <div className="flex items-start gap-2.5">
-                    <img
-                      src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
-                      alt={sp.ten_san_pham}
-                      onError={handleImageError}
-                      className="h-11 w-11 shrink-0 rounded-md border border-stone-200 object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <strong className="line-clamp-1 block text-sm font-bold text-stone-900">
-                        {sp.ten_san_pham}
-                      </strong>
-                      <div className="text-xs text-stone-500">
-                        <code className="font-mono font-semibold text-stone-700">{qc.sku}</code> ·{' '}
-                        {qc.ten_quy_cach} · {formatVND(qc.gia_ban)}
+            {filteredCatalog.length === 0 ? (
+              <div className="card p-6 text-center text-sm text-stone-500">
+                Không tìm thấy quy cách sản phẩm phù hợp.
+              </div>
+            ) : (
+              filteredCatalog.map(({ qc, sp }) => {
+                const draft = getDraftStock(qc.ma_quy_cach, qc.so_luong_ton);
+                const isDirty = draft !== qc.so_luong_ton;
+                return (
+                  <div key={qc.ma_quy_cach} className="card space-y-3 p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <img
+                        src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
+                        alt={sp.ten_san_pham}
+                        onError={handleImageError}
+                        className="h-11 w-11 shrink-0 rounded-md border border-stone-200 object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <strong className="line-clamp-1 block text-sm font-bold text-stone-900">
+                          {sp.ten_san_pham}
+                        </strong>
+                        <div className="text-xs text-stone-500">
+                          <code className="font-mono font-semibold text-stone-700">{qc.sku}</code> ·{' '}
+                          {qc.ten_quy_cach} · Tồn: {qc.so_luong_ton}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
-                    <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
-                      <button
-                        type="button"
-                        className="grid h-8 w-8 place-items-center text-stone-600"
-                        onClick={() => setDraftStock(qc.ma_quy_cach, Math.max(0, draft - 1))}
-                        aria-label="Giảm tồn kho"
-                      >
-                        <Minus size={13} />
-                      </button>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        className="h-8 w-16 border-x border-stone-200 text-center text-xs font-bold tabular-nums outline-none"
-                        value={String(draft)}
-                        onChange={(e) =>
-                          setDraftStock(qc.ma_quy_cach, parseNonNegativeIntInput(e.target.value))
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="grid h-8 w-8 place-items-center text-stone-600"
-                        onClick={() => setDraftStock(qc.ma_quy_cach, draft + 1)}
-                        aria-label="Tăng tồn kho"
-                      >
-                        <Plus size={13} />
-                      </button>
+                    <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
+                      <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                        <button
+                          type="button"
+                          className="grid h-8 w-8 place-items-center text-stone-600"
+                          onClick={() => setDraftStock(qc.ma_quy_cach, Math.max(0, draft - 1))}
+                          aria-label="Giảm tồn kho"
+                        >
+                          <Minus size={13} />
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label={`Số lượng tồn kho của ${qc.sku}`}
+                          className="h-8 w-16 border-x border-stone-200 text-center text-xs font-bold tabular-nums outline-none"
+                          value={String(draft)}
+                          onChange={(e) =>
+                            setDraftStock(qc.ma_quy_cach, parseNonNegativeIntInput(e.target.value))
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="grid h-8 w-8 place-items-center text-stone-600"
+                          onClick={() => setDraftStock(qc.ma_quy_cach, draft + 1)}
+                          aria-label="Tăng tồn kho"
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
+                      {isDirty ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleSaveStock(qc.ma_quy_cach, qc.so_luong_ton)}
+                          >
+                            <Save size={13} /> Lưu
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-icon-btn"
+                            title="Hoàn tác"
+                            aria-label="Hoàn tác số lượng"
+                            onClick={() => handleResetDraft(qc.ma_quy_cach)}
+                          >
+                            <RotateCcw size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-stone-400">Chưa thay đổi</span>
+                      )}
                     </div>
-                    {isDirty ? (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => handleSaveStock(qc.ma_quy_cach, qc.so_luong_ton)}
-                      >
-                        <Save size={13} /> Lưu tồn kho
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => {
-                          addLine(qc.ma_quy_cach);
-                          setActiveTab('import');
-                        }}
-                      >
-                        <PackagePlus size={13} /> Nhập thêm
-                      </button>
-                    )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </>
-      ) : (
-        /* TAB 2: 2-Column Stock Import Workspace */
+      )}
+
+      {/* PAGE 3: /admin/quan-ly-kho/nhap-kho — NHẬP KHO */}
+      {mode === 'import' && (
         <form
           onSubmit={handleRequestSubmit}
           className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)]"
@@ -866,11 +1163,12 @@ export const AdminStockImportPage: React.FC = () => {
                         </span>
                         <button
                           type="button"
-                          disabled={inDraft}
+                          aria-pressed={inDraft}
+                          title={inDraft ? 'Nhấn để hủy chọn' : 'Nhấn để thêm vào danh sách nhập kho'}
                           className={`btn btn-sm ${
-                            inDraft ? 'btn-primary opacity-80' : 'btn-outline'
+                            inDraft ? 'btn-primary' : 'btn-outline'
                           }`}
-                          onClick={() => addLine(qc.ma_quy_cach)}
+                          onClick={() => toggleLine(qc.ma_quy_cach)}
                         >
                           {inDraft ? (
                             <>
