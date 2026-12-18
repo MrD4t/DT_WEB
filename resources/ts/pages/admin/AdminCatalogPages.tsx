@@ -22,9 +22,15 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { useStore, type VariantInput } from '../../context/StoreContext';
-import { ConfirmDialog, readImageFileAsDataUrl } from '../../components/ConfirmDialog';
+import {
+  ConfirmDialog,
+  normalizeSkuFolder,
+  readImageFileAsDataUrl,
+  uploadVariantImageFiles,
+} from '../../components/ConfirmDialog';
 import { ImageLightbox } from '../../components/ImageLightbox';
 import {
+  DEFAULT_PRODUCT_IMAGE,
   formatDateTime,
   formatVND,
   getProductBestDiscount,
@@ -507,7 +513,7 @@ export const AdminProductFormPage: React.FC = () => {
           gia_ban: 250000,
           so_luong_ton: 50,
           hien_thi: 1,
-          imageUrls: ['/images/products/dtnest-duong-phen-hop.webp'],
+          imageUrls: [DEFAULT_PRODUCT_IMAGE],
         },
       ];
     }
@@ -566,6 +572,7 @@ export const AdminProductFormPage: React.FC = () => {
   const [variants, setVariants] = useState<VariantInput[]>(initialVariants);
   const [urlDrafts, setUrlDrafts] = useState<Record<number, string>>({});
   const [draggingVariantIdx, setDraggingVariantIdx] = useState<number | null>(null);
+  const [uploadingVariantIdx, setUploadingVariantIdx] = useState<number | null>(null);
   const [openPromoMenuIdx, setOpenPromoMenuIdx] = useState<number | null>(null);
   const [error, setError] = useState('');
 
@@ -629,13 +636,27 @@ export const AdminProductFormPage: React.FC = () => {
   const addVariantImageFiles = async (variantIdx: number, files: File[]) => {
     const validFiles = files.filter((f) => f.type.startsWith('image/'));
     if (validFiles.length === 0) return;
+
+    const sku = (variants[variantIdx]?.sku ?? '').trim();
+    const skuFolder = normalizeSkuFolder(sku);
+    if (!skuFolder) {
+      setError('Vui lòng nhập mã SKU cho quy cách trước khi tải ảnh lên.');
+      return;
+    }
+
+    setError('');
+    setUploadingVariantIdx(variantIdx);
     try {
-      const urls = await Promise.all(validFiles.map((f) => readImageFileAsDataUrl(f)));
+      const urls = await uploadVariantImageFiles(sku, validFiles);
       setVariants((prev) =>
         prev.map((v, i) => (i === variantIdx ? { ...v, imageUrls: [...v.imageUrls, ...urls] } : v))
       );
-    } catch {
-      setError('Không thể đọc ảnh từ thiết bị.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Không thể tải ảnh lên thư mục mã SKU.'
+      );
+    } finally {
+      setUploadingVariantIdx((curr) => (curr === variantIdx ? null : curr));
     }
   };
 
@@ -1161,7 +1182,14 @@ export const AdminProductFormPage: React.FC = () => {
                         <ImagePlus size={18} />
                       </span>
                       <span className="admin-dropzone-title">
-                        Kéo thả ảnh hoặc bấm để chọn cho quy cách này
+                        {uploadingVariantIdx === vIdx
+                          ? `Đang tải ảnh vào /images/products/${normalizeSkuFolder(v.sku)}/...`
+                          : 'Kéo thả ảnh hoặc bấm để chọn cho quy cách này'}
+                      </span>
+                      <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                        {normalizeSkuFolder(v.sku)
+                          ? `Lưu vào thư mục: /images/products/${normalizeSkuFolder(v.sku)}/`
+                          : 'Nhập mã SKU trước khi tải ảnh lên'}
                       </span>
                       <input
                         type="file"
