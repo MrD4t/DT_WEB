@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="app-base-url" content="{{ rtrim(asset(''), '/') }}/" />
     <title>DT FOOD — Yến Sào & Rong Nho Khánh Hòa Chính Hãng</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

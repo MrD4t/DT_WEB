@@ -28,6 +28,7 @@ import {
   getOrderSubtotal,
   getOrderTotal,
   getVariantPrimaryImage,
+  handleImageError,
   ORDER_STATUS_META,
 } from '../../utils/format';
 
@@ -338,6 +339,7 @@ export const AdminOrderConfirmPage: React.FC = () => {
                           <img
                             src={getVariantPrimaryImage(db, it.ma_quy_cach)}
                             alt={it.ten_san_pham_luc_dat}
+                            onError={handleImageError}
                             className="h-12 w-12 shrink-0 rounded-md border border-stone-200 object-cover"
                           />
                           <div className="min-w-0 flex-1">
@@ -951,6 +953,7 @@ export const AdminOrderDetailPage: React.FC = () => {
                             <img
                               src={getVariantPrimaryImage(db, it.ma_quy_cach)}
                               alt={it.ten_san_pham_luc_dat}
+                              onError={handleImageError}
                               style={{ width: 38, height: 38, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
                             />
                             <div>
@@ -991,6 +994,7 @@ export const AdminOrderDetailPage: React.FC = () => {
                   <img
                     src={getVariantPrimaryImage(db, it.ma_quy_cach)}
                     alt={it.ten_san_pham_luc_dat}
+                    onError={handleImageError}
                     style={{ width: 46, height: 46, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
