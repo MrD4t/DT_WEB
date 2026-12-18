@@ -22,8 +22,14 @@ class StoreSnapshot
         $admin = $this->admin($request);
         $customer = $this->customer($request);
         $products = DB::table('san_pham')->when(! $admin, fn ($q) => $q->where('hien_thi', 1))->orderBy('ma_san_pham')->get();
-        $variants = DB::table('quy_cach')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))
+        $variants = DB::table('quy_cach')->select('quy_cach.*')
+            ->selectSub(VariantPricing::discount(), 'phan_tram_giam')
+            ->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))
             ->when(! $admin, fn ($q) => $q->where('hien_thi', 1))->orderBy('thu_tu')->orderBy('ma_quy_cach')->get();
+        foreach ($variants as $variant) {
+            $variant->phan_tram_giam = (int) $variant->phan_tram_giam;
+            $variant->gia_sau_giam = VariantPricing::price($variant->gia_ban, $variant->phan_tram_giam);
+        }
         $orders = DB::table('don_hang')->when(! $admin, function ($q) use ($request, $customer) {
             if ($customer) {
                 $q->where('ma_khach_hang', $customer->ma_khach_hang);
@@ -50,6 +56,8 @@ class StoreSnapshot
                 'anh_quy_cach' => DB::table('anh_quy_cach')->whereIn('ma_quy_cach', $variants->pluck('ma_quy_cach'))->orderBy('thu_tu')->orderBy('ma_anh')->get(),
                 'banner' => DB::table('banner')->when(! $admin, fn ($q) => $q->where('hien_thi', 1))->orderBy('thu_tu')->get(),
                 'khuyen_mai' => DB::table('khuyen_mai')->get(),
+                'quy_cach_khuyen_mai' => DB::table('quy_cach_khuyen_mai')
+                    ->whereIn('ma_quy_cach', $variants->pluck('ma_quy_cach'))->get(),
                 'san_pham_khuyen_mai' => DB::table('san_pham_khuyen_mai')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))->get(),
                 'khach_hang' => $customers,
                 'danh_gia_san_pham' => $reviews,
