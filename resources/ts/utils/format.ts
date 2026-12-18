@@ -88,6 +88,17 @@ export function resolveAssetUrl(path: string): string {
   if (!path) return '';
   if (/^(https?:|data:|blob:)/i.test(path)) return path;
   const cleanPath = path.replace(/^\/+/, '').replace(/^\.\//, '');
+
+  if (typeof document !== 'undefined') {
+    const appBaseMeta = document
+      .querySelector<HTMLMetaElement>('meta[name="app-base-url"]')
+      ?.content?.trim();
+    if (appBaseMeta) {
+      const normalizedAppBase = appBaseMeta.endsWith('/') ? appBaseMeta : `${appBaseMeta}/`;
+      return `${normalizedAppBase}${cleanPath}`;
+    }
+  }
+
   const envBase = import.meta.env.BASE_URL || '/';
   const normalizedEnvBase = envBase.endsWith('/') ? envBase : `${envBase}/`;
   const envBasePrefix = normalizedEnvBase.slice(1);
@@ -392,4 +403,35 @@ export function isValidDatabaseSchema(data: unknown): data is DatabaseSchema {
     'chi_tiet_don_hang',
   ];
   return requiredTables.every((key) => Array.isArray(obj[key]));
+}
+
+export function normalizeDatabaseImagePaths(data: DatabaseSchema): DatabaseSchema {
+  const skuByVariantId = new Map<number, string>();
+  for (const qc of data.quy_cach) {
+    const skuFolder = qc.sku
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^[-_]+|[-_]+$/g, '');
+    if (skuFolder) {
+      skuByVariantId.set(qc.ma_quy_cach, skuFolder);
+    }
+  }
+
+  let changed = false;
+  const nextImages = data.anh_quy_cach.map((img) => {
+    const raw = (img.duong_dan_anh || '').trim();
+    if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return img;
+    const match = raw.match(/^\/?images\/products\/([^/]+)$/i);
+    if (!match) return img;
+    const skuFolder = skuByVariantId.get(img.ma_quy_cach);
+    if (!skuFolder) return img;
+    changed = true;
+    return {
+      ...img,
+      duong_dan_anh: `/images/products/${skuFolder}/${match[1]}`,
+    };
+  });
+
+  return changed ? { ...data, anh_quy_cach: nextImages } : data;
 }

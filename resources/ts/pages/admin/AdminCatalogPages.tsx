@@ -37,6 +37,7 @@ import {
   getProductPriceSummary,
   getProductPrimaryImage,
   getProductVariants,
+  handleImageError,
   normalizeSqlDateTime,
   parsePromotionDateTime,
   productBelongsToCategory,
@@ -314,6 +315,7 @@ export const AdminProductsPage: React.FC = () => {
                         <img
                           src={getProductPrimaryImage(db, p.ma_san_pham)}
                           alt={p.ten_san_pham}
+                          onError={handleImageError}
                           className="h-10 w-10 shrink-0 rounded-md border border-stone-200 object-cover"
                         />
                         <div className="min-w-0">
@@ -434,6 +436,7 @@ export const AdminProductsPage: React.FC = () => {
                 <img
                   src={getProductPrimaryImage(db, p.ma_san_pham)}
                   alt={p.ten_san_pham}
+                  onError={handleImageError}
                   className="h-12 w-12 shrink-0 rounded-md border border-stone-200 object-cover"
                 />
                 <div className="min-w-0 flex-1">
@@ -1135,7 +1138,7 @@ export const AdminProductFormPage: React.FC = () => {
                               onClick={() => setPreviewLightbox({ variantIdx: vIdx, imgIdx })}
                               aria-label={`Phóng to ảnh ${imgIdx + 1}`}
                             >
-                              <img src={resolveAssetUrl(url)} alt={`Ảnh ${imgIdx + 1}`} />
+                              <img src={resolveAssetUrl(url)} alt={`Ảnh ${imgIdx + 1}`} onError={handleImageError} />
                               {imgIdx === 0 && <span className="admin-img-primary-badge">Ảnh chính</span>}
                               <span className="dt-thumb-zoom-hint" aria-hidden="true">
                                 <ZoomIn size={13} />
@@ -1686,6 +1689,7 @@ export const AdminCategoryFormPage: React.FC = () => {
                                   <img
                                     src={getProductPrimaryImage(db, sp.ma_san_pham)}
                                     alt={sp.ten_san_pham}
+                                    onError={handleImageError}
                                     style={{ width: 38, height: 38, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
                                   />
                                   <div style={{ minWidth: 0 }}>
@@ -1739,6 +1743,7 @@ export const AdminCategoryFormPage: React.FC = () => {
                           <img
                             src={getProductPrimaryImage(db, sp.ma_san_pham)}
                             alt={sp.ten_san_pham}
+                            onError={handleImageError}
                             style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
                           />
                           <div style={{ flex: 1, minWidth: 0 }}>
@@ -2297,6 +2302,7 @@ export const AdminPromotionsPage: React.FC = () => {
                                   src={getProductPrimaryImage(db, sp.ma_san_pham)}
                                   alt={sp.ten_san_pham}
                                   title={sp.ten_san_pham}
+                                  onError={handleImageError}
                                 />
                               ))}
                               {extraCount > 0 && (
@@ -2834,6 +2840,7 @@ export const AdminPromotionFormPage: React.FC = () => {
                         <img
                           src={getProductPrimaryImage(db, sp.ma_san_pham)}
                           alt={sp.ten_san_pham}
+                          onError={handleImageError}
                           className="admin-promo-picker-thumb"
                         />
                         <div className="admin-promo-picker-info">

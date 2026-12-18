@@ -30,6 +30,7 @@ import {
   getProductBestDiscount,
   getProductPrimaryImage,
   getVariantPrimaryImage,
+  handleImageError,
   isPromotionActive,
   ORDER_STATUS_META,
   resolveAssetUrl,
@@ -744,6 +745,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <img
                       src={getProductPrimaryImage(db, tp.id)}
                       alt={tp.name}
+                      onError={handleImageError}
                       className="h-10 w-10 shrink-0 rounded-lg border border-stone-200 object-cover bg-white"
                     />
                     <div className="min-w-0">
@@ -940,6 +942,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <img
                           src={getVariantPrimaryImage(db, qc.ma_quy_cach)}
                           alt={sp ? `${sp.ten_san_pham} - ${qc.ten_quy_cach}` : qc.ten_quy_cach}
+                          onError={handleImageError}
                           className="h-9 w-9 shrink-0 rounded-lg border border-stone-200 bg-white object-cover"
                         />
                         <div className="min-w-0">
