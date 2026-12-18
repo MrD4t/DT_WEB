@@ -252,12 +252,12 @@ export const AdminLayout: React.FC = () => {
                   to={item.to}
                   aria-label={compact ? item.label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex items-center rounded-lg text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
-                      compact ? 'h-10 justify-center px-0' : 'gap-2.5 px-3 py-2.5 md:py-2'
+                    `group relative flex h-11 md:h-10 items-center rounded-lg border text-[13px] font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
+                      compact ? 'justify-center px-0' : 'gap-2.5 px-3'
                     } ${
                       isActive
-                        ? 'bg-brand-50 text-brand-700 font-bold ring-1 ring-brand-200/70 before:absolute before:left-0 before:inset-y-1.5 before:w-1 before:rounded-r-full before:bg-brand-600'
-                        : 'font-medium text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
+                        ? 'border-brand-200/80 bg-brand-50 text-brand-700 before:absolute before:left-0 before:inset-y-1.5 before:w-1 before:rounded-r-full before:bg-brand-600'
+                        : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
                     }`
                   }
                 >
@@ -312,7 +312,7 @@ export const AdminLayout: React.FC = () => {
         <Link
           to="/"
           aria-label="Xem cửa hàng"
-          className={`group relative flex h-10 md:h-9 w-full items-center justify-center rounded-lg border border-stone-200 bg-white text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:bg-brand-50/40 hover:text-brand-700 ${
+          className={`group relative flex h-11 md:h-9 w-full shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-xs font-semibold leading-none text-stone-700 transition-colors hover:border-brand-400 hover:bg-brand-50/40 hover:text-brand-700 ${
             compact ? 'px-0' : 'gap-2 px-3'
           }`}
         >
@@ -336,7 +336,7 @@ export const AdminLayout: React.FC = () => {
         <button
           type="button"
           aria-label="Đăng xuất quản trị"
-          className={`group relative flex h-10 md:h-9 w-full items-center justify-center rounded-lg border border-red-200/80 bg-red-50/60 text-xs font-semibold text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white ${
+          className={`group relative flex h-11 md:h-9 w-full shrink-0 items-center justify-center rounded-lg border border-red-200/80 bg-red-50/60 text-xs font-semibold leading-none text-red-700 transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white ${
             compact ? 'px-0' : 'gap-2 px-3'
           }`}
           onClick={() => setConfirmLogout(true)}
@@ -448,7 +448,7 @@ export const AdminLayout: React.FC = () => {
             {pendingOrderCount > 0 && (
               <Link
                 to="/admin/xac-nhan-don"
-                className="inline-flex h-10 md:h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 sm:px-3 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                className="inline-flex h-11 md:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-bold leading-none text-amber-800 transition-colors hover:bg-amber-100"
                 title="Đơn hàng chờ xác nhận"
               >
                 <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -462,7 +462,7 @@ export const AdminLayout: React.FC = () => {
 
             <Link
               to="/"
-              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:text-brand-700"
+              className="hidden md:inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold leading-none text-stone-700 transition-colors hover:border-brand-400 hover:text-brand-700"
             >
               <Store size={14} aria-hidden="true" />
               <span>Cửa hàng</span>
@@ -476,7 +476,7 @@ export const AdminLayout: React.FC = () => {
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Menu tài khoản quản trị"
-                className="inline-flex h-10 md:h-9 items-center gap-1.5 rounded-lg border border-brand-200/80 bg-brand-50 px-2.5 sm:px-3 text-xs font-bold text-brand-700 transition-colors hover:bg-brand-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+                className="inline-flex h-11 md:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-brand-200/80 bg-brand-50 px-3 text-xs font-bold leading-none text-brand-700 transition-colors hover:bg-brand-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
               >
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-brand-600 text-[10px] font-extrabold text-white">
                   {adminInitial}

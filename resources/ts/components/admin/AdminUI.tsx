@@ -56,9 +56,9 @@ export const AdminPageHeader: React.FC<{
       {backTo && (
         <Link
           to={backTo}
-          className="mt-0.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 text-xs font-semibold text-stone-700 transition-colors hover:border-brand-400 hover:bg-white hover:text-brand-700"
+          className="inline-flex h-10 sm:h-9 min-w-[40px] sm:min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 text-xs font-semibold leading-none text-stone-700 transition-colors hover:border-brand-400 hover:bg-white hover:text-brand-700"
         >
-          <ArrowLeft size={14} aria-hidden="true" />
+          <ArrowLeft size={14} className="shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">{backLabel}</span>
         </Link>
       )}

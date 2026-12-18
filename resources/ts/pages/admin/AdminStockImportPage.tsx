@@ -555,30 +555,34 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
       {/* 3-Page Sub-Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav
-          className="inline-flex flex-wrap rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold shadow-2xs"
+          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold shadow-2xs"
           aria-label="Điều hướng Quản lý kho"
         >
           <NavLink
             to="/admin/quan-ly-kho"
             end
             className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
-                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+                isActive
+                  ? 'border-brand-600 bg-brand-600 text-white'
+                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
               }`
             }
           >
-            <Boxes size={14} aria-hidden="true" />
+            <Boxes size={14} className="shrink-0" aria-hidden="true" />
             <span>Tồn kho ({variantCatalog.length})</span>
           </NavLink>
           <NavLink
             to="/admin/quan-ly-kho/dieu-chinh"
             className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
-                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+                isActive
+                  ? 'border-brand-600 bg-brand-600 text-white'
+                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
               }`
             }
           >
-            <SlidersHorizontal size={14} aria-hidden="true" />
+            <SlidersHorizontal size={14} className="shrink-0" aria-hidden="true" />
             <span>
               Điều chỉnh tồn kho{dirtyDraftEntries.length > 0 ? ` (${dirtyDraftEntries.length})` : ''}
             </span>
@@ -586,12 +590,14 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
           <NavLink
             to="/admin/quan-ly-kho/nhap-kho"
             className={({ isActive }) =>
-              `inline-flex items-center gap-1.5 rounded-lg px-4 py-2 transition-colors ${
-                isActive ? 'bg-brand-600 text-white' : 'text-stone-600 hover:text-stone-900'
+              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+                isActive
+                  ? 'border-brand-600 bg-brand-600 text-white'
+                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
               }`
             }
           >
-            <PackagePlus size={14} aria-hidden="true" />
+            <PackagePlus size={14} className="shrink-0" aria-hidden="true" />
             <span>Nhập kho{resolvedLines.length > 0 ? ` (${resolvedLines.length})` : ''}</span>
           </NavLink>
         </nav>
