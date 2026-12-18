@@ -52,6 +52,8 @@ class StoreCatalog
             } else {
                 $id = DB::table('san_pham')->insertGetId($product, 'ma_san_pham');
             }
+            // Capture before edits: removing a SKU must not erase discounts on surviving SKUs.
+            $previous = self::commonPromotions()->where('qc.ma_san_pham', $id)->pluck('ma_khuyen_mai');
             $kept = [];
             foreach ($data['variants'] as $variant) {
                 $variantId = $variant['ma_quy_cach'] ?? null;
@@ -79,7 +81,7 @@ class StoreCatalog
                 throw ValidationException::withMessages(['variants' => 'Quy cách đã có đơn hàng chỉ được ẩn, không được xóa.']);
             }
             DB::table('quy_cach')->whereIn('ma_quy_cach', $removed)->delete();
-            $this->syncProductPromotions($id, $data['promotionIds']);
+            $this->syncProductPromotions($id, $data['promotionIds'], $previous);
             DB::table('san_pham_danh_muc')->where('ma_san_pham', $id)->delete();
             foreach ($data['extraCategoryIds'] as $category) {
                 DB::table('san_pham_danh_muc')->insert(['ma_san_pham' => $id, 'ma_danh_muc' => $category]);
@@ -89,21 +91,24 @@ class StoreCatalog
         }, 3);
     }
 
-    // Legacy forms select a promotion for all variants. Leave SKU-only promotions untouched.
-    // The caller holds the product lock for the duration of the transaction.
-    public function syncProductPromotions(int $product, array $promotionIds): void
+    // Compatibility projection only. A product-wide discount must cover every SKU.
+    public static function commonPromotions(): \Illuminate\Database\Query\Builder
     {
-        $links = DB::table('san_pham_khuyen_mai')->where('ma_san_pham', $product);
-        $previous = $links->pluck('ma_khuyen_mai');
+        return DB::table('quy_cach as qc')
+            ->join('quy_cach_khuyen_mai as link', 'link.ma_quy_cach', '=', 'qc.ma_quy_cach')
+            ->select('qc.ma_san_pham', 'link.ma_khuyen_mai')
+            ->groupBy('qc.ma_san_pham', 'link.ma_khuyen_mai')
+            ->havingRaw('COUNT(*) = (SELECT COUNT(*) FROM quy_cach q WHERE q.ma_san_pham = qc.ma_san_pham)');
+    }
+
+    public function syncProductPromotions(int $product, array $promotionIds, ?\Illuminate\Support\Collection $previous = null): void
+    {
+        $previous ??= self::commonPromotions()->where('qc.ma_san_pham', $product)->pluck('ma_khuyen_mai');
         $removed = $previous->diff($promotionIds);
         $variants = DB::table('quy_cach')->where('ma_san_pham', $product)->pluck('ma_quy_cach');
         if ($removed->isNotEmpty()) {
             DB::table('quy_cach_khuyen_mai')->whereIn('ma_quy_cach', $variants)
                 ->whereIn('ma_khuyen_mai', $removed)->delete();
-            $links->whereIn('ma_khuyen_mai', $removed)->delete();
-        }
-        foreach (array_diff($promotionIds, $previous->all()) as $id) {
-            DB::table('san_pham_khuyen_mai')->insert(['ma_san_pham' => $product, 'ma_khuyen_mai' => $id]);
         }
         $rows = [];
         foreach ($variants as $variant) {

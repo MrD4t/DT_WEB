@@ -58,7 +58,7 @@ class StoreSnapshot
                 'khuyen_mai' => DB::table('khuyen_mai')->get(),
                 'quy_cach_khuyen_mai' => DB::table('quy_cach_khuyen_mai')
                     ->whereIn('ma_quy_cach', $variants->pluck('ma_quy_cach'))->get(),
-                'san_pham_khuyen_mai' => DB::table('san_pham_khuyen_mai')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))->get(),
+                'san_pham_khuyen_mai' => StoreCatalog::commonPromotions()->whereIn('qc.ma_san_pham', $products->pluck('ma_san_pham'))->get(),
                 'khach_hang' => $customers,
                 'danh_gia_san_pham' => $reviews,
                 'xac_thuc_otp' => [],
