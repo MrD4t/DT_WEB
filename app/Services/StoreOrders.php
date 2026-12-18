@@ -57,8 +57,12 @@ class StoreOrders
 
     private function remember(Request $request, DonHang $order): DonHang
     {
-        $ids = $request->session()->get('store.guest_order_ids', []);
-        $request->session()->put('store.guest_order_ids', array_slice([...array_diff($ids, [$order->getKey()]), $order->getKey()], -20));
+        if ($request->session()->hasAny(['store.customer_id', 'store.admin_id'])) {
+            return $order;
+        }
+
+        $ids = $request->session()->get('store.guest_orders', []);
+        $request->session()->put('store.guest_orders', array_slice([...array_diff($ids, [$order->getKey()]), $order->getKey()], -20));
 
         return $order;
     }
@@ -67,7 +71,9 @@ class StoreOrders
     {
         return DB::transaction(function () use ($data, $customerId) {
             $ids = array_column($data['cart'], 'ma_quy_cach');
-            $variants = DB::table('quy_cach')->whereIn('ma_quy_cach', $ids)->orderBy('ma_quy_cach')->lockForUpdate()->get()->keyBy('ma_quy_cach');
+            $variants = DB::table('quy_cach')->select('quy_cach.*')
+                ->selectSub(VariantPricing::discount(), 'phan_tram_giam')
+                ->whereIn('ma_quy_cach', $ids)->orderBy('ma_quy_cach')->lockForUpdate()->get()->keyBy('ma_quy_cach');
             $lines = [];
             $subtotal = 0;
             foreach ($data['cart'] as $item) {
@@ -76,10 +82,7 @@ class StoreOrders
                 if (! $variant || ! $product || ! $variant->hien_thi || ! $product->hien_thi || $variant->so_luong_ton < $item['so_luong']) {
                     throw ValidationException::withMessages(['cart' => 'Sản phẩm đã ẩn hoặc không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng.']);
                 }
-                $discount = DB::table('khuyen_mai as km')->join('san_pham_khuyen_mai as l', 'l.ma_khuyen_mai', '=', 'km.ma_khuyen_mai')
-                    ->where('l.ma_san_pham', $product->ma_san_pham)->whereDate('ngay_bat_dau', '<=', now())
-                    ->whereDate('ngay_ket_thuc', '>=', now())->max('phan_tram_giam') ?? 0;
-                $price = (int) round($variant->gia_ban * (100 - $discount) / 100);
+                $price = VariantPricing::price($variant->gia_ban, $variant->phan_tram_giam);
                 $lines[] = ['ma_quy_cach' => $variant->ma_quy_cach, 'ten_san_pham_luc_dat' => $product->ten_san_pham,
                     'ten_quy_cach_luc_dat' => $variant->ten_quy_cach, 'so_luong' => $item['so_luong'], 'don_gia_luc_dat' => $price];
                 $subtotal += $price * $item['so_luong'];

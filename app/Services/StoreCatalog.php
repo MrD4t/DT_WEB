@@ -32,11 +32,11 @@ class StoreCatalog
             'product.thuong_hieu' => 'nullable|string|max:150', 'product.mo_ta' => 'nullable|string|max:20000',
             'product.thanh_phan' => 'nullable|string|max:20000', 'product.cach_dung' => 'nullable|string|max:20000',
             'product.khong_duong' => 'nullable|integer|in:0,1', 'product.hien_thi' => 'required|integer|in:0,1',
-            'variants' => 'required|array|min:1|max:30', 'variants.*.ma_quy_cach' => 'nullable|integer',
+            'variants' => 'required|array|min:1|max:30', 'variants.*.ma_quy_cach' => 'nullable|integer|min:1',
             'variants.*.sku' => 'required|string|max:32|distinct:ignore_case|regex:/^\S+$/',
             'variants.*.ten_quy_cach' => 'required|string|max:150|distinct:ignore_case',
             'variants.*.thu_tu' => 'required|integer|min:0|max:1000', 'variants.*.gia_ban' => 'required|integer|min:1|max:1000000000',
-            'variants.*.so_luong_ton' => 'required|integer|min:0|max:1000000', 'variants.*.hien_thi' => 'required|integer|in:0,1',
+            'variants.*.so_luong_ton' => 'required_without:variants.*.ma_quy_cach|integer|min:0|max:1000000', 'variants.*.hien_thi' => 'required|integer|in:0,1',
             'variants.*.imageUrls' => 'required|array|max:12', 'variants.*.imageUrls.*' => 'required|string|max:3000000',
             'promotionIds' => 'present|array', 'promotionIds.*' => 'integer|distinct|exists:khuyen_mai,ma_khuyen_mai',
             'extraCategoryIds' => 'present|array', 'extraCategoryIds.*' => 'integer|distinct|exists:danh_muc,ma_danh_muc',
@@ -61,6 +61,8 @@ class StoreCatalog
                 $variant['sku'] = strtoupper(trim($variant['sku']));
                 if ($variantId) {
                     abort_unless(DB::table('quy_cach')->where('ma_quy_cach', $variantId)->where('ma_san_pham', $id)->exists(), 422, 'Quy cách không thuộc sản phẩm.');
+                    // Existing stock is changed only by stock operations and order transitions.
+                    unset($variant['so_luong_ton']);
                     DB::table('quy_cach')->where('ma_quy_cach', $variantId)->update($variant);
                 } else {
                     $variantId = DB::table('quy_cach')->insertGetId($variant, 'ma_quy_cach');
@@ -77,15 +79,41 @@ class StoreCatalog
                 throw ValidationException::withMessages(['variants' => 'Quy cách đã có đơn hàng chỉ được ẩn, không được xóa.']);
             }
             DB::table('quy_cach')->whereIn('ma_quy_cach', $removed)->delete();
-            foreach (['san_pham_khuyen_mai' => ['promotionIds', 'ma_khuyen_mai'], 'san_pham_danh_muc' => ['extraCategoryIds', 'ma_danh_muc']] as $table => [$field, $column]) {
-                DB::table($table)->where('ma_san_pham', $id)->delete();
-                foreach ($data[$field] as $value) {
-                    DB::table($table)->insert(['ma_san_pham' => $id, $column => $value]);
-                }
+            $this->syncProductPromotions($id, $data['promotionIds']);
+            DB::table('san_pham_danh_muc')->where('ma_san_pham', $id)->delete();
+            foreach ($data['extraCategoryIds'] as $category) {
+                DB::table('san_pham_danh_muc')->insert(['ma_san_pham' => $id, 'ma_danh_muc' => $category]);
             }
 
             return ['maSanPham' => $id];
         }, 3);
+    }
+
+    // Legacy forms select a promotion for all variants. Leave SKU-only promotions untouched.
+    // The caller holds the product lock for the duration of the transaction.
+    public function syncProductPromotions(int $product, array $promotionIds): void
+    {
+        $links = DB::table('san_pham_khuyen_mai')->where('ma_san_pham', $product);
+        $previous = $links->pluck('ma_khuyen_mai');
+        $removed = $previous->diff($promotionIds);
+        $variants = DB::table('quy_cach')->where('ma_san_pham', $product)->pluck('ma_quy_cach');
+        if ($removed->isNotEmpty()) {
+            DB::table('quy_cach_khuyen_mai')->whereIn('ma_quy_cach', $variants)
+                ->whereIn('ma_khuyen_mai', $removed)->delete();
+            $links->whereIn('ma_khuyen_mai', $removed)->delete();
+        }
+        foreach (array_diff($promotionIds, $previous->all()) as $id) {
+            DB::table('san_pham_khuyen_mai')->insert(['ma_san_pham' => $product, 'ma_khuyen_mai' => $id]);
+        }
+        $rows = [];
+        foreach ($variants as $variant) {
+            foreach ($promotionIds as $id) {
+                $rows[] = ['ma_quy_cach' => $variant, 'ma_khuyen_mai' => $id];
+            }
+        }
+        if ($rows) {
+            DB::table('quy_cach_khuyen_mai')->upsert($rows, ['ma_quy_cach', 'ma_khuyen_mai'], ['ma_khuyen_mai']);
+        }
     }
 
     public function removeProduct(int $id): array
