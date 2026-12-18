@@ -117,3 +117,54 @@ export function readImageFileAsDataUrl(file: File, maxWidth = 1280): Promise<str
     reader.readAsDataURL(file);
   });
 }
+
+export function normalizeSkuFolder(sku: string): string {
+  return sku
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^[-_]+|[-_]+$/g, '');
+}
+
+/**
+ * Tải ảnh sản phẩm lên máy chủ Laravel để lưu vào thư mục public/images/products/<sku>/.
+ */
+export async function uploadVariantImageFiles(sku: string, files: File[]): Promise<string[]> {
+  const folder = normalizeSkuFolder(sku);
+  if (!folder) {
+    throw new Error('Vui lòng nhập mã SKU hợp lệ trước khi tải ảnh lên.');
+  }
+
+  const formData = new FormData();
+  formData.append('sku', folder);
+  for (const file of files) {
+    formData.append('images[]', file);
+  }
+
+  const csrfToken =
+    document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+
+  const response = await fetch('/api/admin/upload-product-images', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+    },
+    body: formData,
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    urls?: string[];
+    message?: string;
+    errors?: Record<string, string[]>;
+  } | null;
+
+  if (!response.ok || !Array.isArray(payload?.urls)) {
+    const firstFieldError = payload?.errors
+      ? Object.values(payload.errors).flat()[0]
+      : undefined;
+    throw new Error(firstFieldError || payload?.message || 'Không thể tải ảnh lên thư mục SKU.');
+  }
+
+  return payload.urls;
+}
