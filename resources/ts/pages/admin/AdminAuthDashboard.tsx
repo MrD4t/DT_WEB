@@ -1,18 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AlignLeft,
+  AreaChart,
   ArrowLeft,
   ArrowUpRight,
+  BarChart3,
+  Calendar,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Database,
   Eye,
   EyeOff,
+  LineChart,
+  ListOrdered,
   Lock,
   Package,
   PackagePlus,
   Percent,
+  PieChart,
   Plus,
   ReceiptText,
   RotateCcw,
@@ -230,9 +237,41 @@ const formatCompactVND = (amount: number): string => {
   return `${amount}đ`;
 };
 
-type TimeframeKey = 'all' | '7d' | '30d';
+type TimeframeKey = 'all' | '7d' | '30d' | '90d' | 'this_month' | 'custom';
 type ChartMetricKey = 'revenue' | 'orders';
+type RevenueChartType = 'bar' | 'line' | 'area';
+type StatusChartType = 'donut' | 'stacked' | 'hbar';
+type CategoryChartType = 'hbar' | 'donut' | 'vbar';
+type TopProductChartType = 'list' | 'vbar';
 type OrderSortField = 'code' | 'customer' | 'date' | 'status' | 'total';
+
+const CATEGORY_CHART_COLORS = [
+  '#15803d',
+  '#0284c7',
+  '#d97706',
+  '#7c3aed',
+  '#0d9488',
+  '#e11d48',
+  '#4f46e5',
+  '#65a30d',
+];
+
+function toDateInputStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatShortVNDate(isoDate: string): string {
+  const parts = isoDate.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+}
+
+function parseOrderDateKey(raw?: string): string {
+  if (!raw) return '';
+  return raw.slice(0, 10);
+}
 
 const DASHBOARD_ORDER_SORT_OPTIONS: SortColumnOption<OrderSortField>[] = [
   { key: 'date', label: 'Ngày đặt', type: 'date' },
@@ -279,9 +318,16 @@ export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [timeframe, setTimeframe] = useState<TimeframeKey>('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const [chartMetric, setChartMetric] = useState<ChartMetricKey>('revenue');
+  const [revenueChartType, setRevenueChartType] = useState<RevenueChartType>('bar');
+  const [statusChartType, setStatusChartType] = useState<StatusChartType>('donut');
+  const [categoryChartType, setCategoryChartType] = useState<CategoryChartType>('hbar');
+  const [topProductChartType, setTopProductChartType] = useState<TopProductChartType>('list');
   const [hoveredBarKey, setHoveredBarKey] = useState<string | null>(null);
   const [hoveredStatus, setHoveredStatus] = useState<TrangThaiDonHang | null>(null);
+  const [hoveredCategoryId, setHoveredCategoryId] = useState<number | null>(null);
 
   // Recent Orders Table controls (search, filter, sort, pagination)
   const [orderSearch, setOrderSearch] = useState('');
@@ -291,21 +337,76 @@ export const AdminDashboardPage: React.FC = () => {
   const [orderPage, setOrderPage] = useState(1);
   const PAGE_SIZE = 6;
 
-  // Filter orders by selected timeframe (relative to latest order date so demo datasets stay meaningful)
+  // Determine earliest/latest order dates for smart preset calculation
+  const orderDateBounds = useMemo(() => {
+    const keys = db.don_hang
+      .map((d) => parseOrderDateKey(d.ngay_dat))
+      .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+      .sort();
+    const todayStr = toDateInputStr(new Date());
+    return {
+      earliest: keys[0] ?? todayStr,
+      latest: keys[keys.length - 1] ?? todayStr,
+    };
+  }, [db.don_hang]);
+
+  const applyTimeframePreset = (preset: TimeframeKey) => {
+    setTimeframe(preset);
+    if (preset === 'all') {
+      setStartDate('');
+      setEndDate('');
+      return;
+    }
+    const anchor = new Date(`${orderDateBounds.latest}T00:00:00`);
+    if (preset === 'this_month') {
+      const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+      setStartDate(toDateInputStr(monthStart));
+      setEndDate(orderDateBounds.latest);
+      return;
+    }
+    if (preset === 'custom') {
+      if (!startDate) setStartDate(orderDateBounds.earliest);
+      if (!endDate) setEndDate(orderDateBounds.latest);
+      return;
+    }
+    const days = preset === '7d' ? 6 : preset === '30d' ? 29 : 89;
+    const from = new Date(anchor.getTime() - days * 24 * 60 * 60 * 1000);
+    setStartDate(toDateInputStr(from));
+    setEndDate(orderDateBounds.latest);
+  };
+
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val);
+    setTimeframe(val || endDate ? 'custom' : 'all');
+  };
+
+  const handleEndDateChange = (val: string) => {
+    setEndDate(val);
+    setTimeframe(startDate || val ? 'custom' : 'all');
+  };
+
+  const effectiveDateRange = useMemo(() => {
+    if (timeframe === 'all' && !startDate && !endDate) {
+      return { from: '', to: '', swapped: false };
+    }
+    if (startDate && endDate && startDate > endDate) {
+      return { from: endDate, to: startDate, swapped: true };
+    }
+    return { from: startDate, to: endDate, swapped: false };
+  }, [timeframe, startDate, endDate]);
+
+  // Filter orders by selected date range (inclusive YYYY-MM-DD comparison)
   const scopedOrders = useMemo(() => {
-    if (timeframe === 'all' || db.don_hang.length === 0) return db.don_hang;
-    const timestamps = db.don_hang
-      .map((d) => new Date((d.ngay_dat || '').replace(' ', 'T')).getTime())
-      .filter((t) => !Number.isNaN(t));
-    if (timestamps.length === 0) return db.don_hang;
-    const latestMs = Math.max(...timestamps);
-    const days = timeframe === '7d' ? 7 : 30;
-    const cutoff = latestMs - days * 24 * 60 * 60 * 1000;
+    const { from, to } = effectiveDateRange;
+    if (!from && !to) return db.don_hang;
     return db.don_hang.filter((d) => {
-      const t = new Date((d.ngay_dat || '').replace(' ', 'T')).getTime();
-      return !Number.isNaN(t) && t >= cutoff;
+      const key = parseOrderDateKey(d.ngay_dat);
+      if (!key) return false;
+      if (from && key < from) return false;
+      if (to && key > to) return false;
+      return true;
     });
-  }, [db.don_hang, timeframe]);
+  }, [db.don_hang, effectiveDateRange]);
 
   const nonCancelledOrders = useMemo(
     () => scopedOrders.filter((d) => d.trang_thai !== 'da_huy' && d.trang_thai !== 'giao_that_bai'),
@@ -364,10 +465,9 @@ export const AdminDashboardPage: React.FC = () => {
       cur.orders += 1;
       map.set(dateKey, cur);
     });
-    return Array.from(map.values())
-      .sort((a, b) => a.key.localeCompare(b.key))
-      .slice(-10);
-  }, [db, nonCancelledOrders]);
+    const sorted = Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key));
+    return effectiveDateRange.from || effectiveDateRange.to ? sorted.slice(-31) : sorted.slice(-14);
+  }, [db, nonCancelledOrders, effectiveDateRange]);
 
   const maxChartVal = Math.max(
     ...revenueByDate.map((d) => (chartMetric === 'revenue' ? d.revenue : d.orders)),
@@ -462,6 +562,38 @@ export const AdminDashboardPage: React.FC = () => {
     1
   );
   const hasCategoryRevenue = categoryStats.some((c) => c.revenue > 0);
+  const maxStatusCount = Math.max(...statusChartData.map((s) => s.count), 1);
+
+  const categoryDonutData = useMemo(() => {
+    const total = categoryStats.reduce(
+      (sum, c) => sum + (hasCategoryRevenue ? c.revenue : c.productCount),
+      0
+    );
+    const radius = 56;
+    const circumference = 2 * Math.PI * radius;
+    let offsetAcc = 0;
+
+    return categoryStats.map((cat, idx) => {
+      const value = hasCategoryRevenue ? cat.revenue : cat.productCount;
+      const ratio = total > 0 ? value / total : 0;
+      const dash = ratio * circumference;
+      const seg = {
+        ...cat,
+        value,
+        color: CATEGORY_CHART_COLORS[idx % CATEGORY_CHART_COLORS.length],
+        percent: Math.round(ratio * 100),
+        dash,
+        offset: -offsetAcc,
+        circumference,
+      };
+      offsetAcc += dash;
+      return seg;
+    });
+  }, [categoryStats, hasCategoryRevenue]);
+
+  const activeCategorySeg = hoveredCategoryId
+    ? categoryDonutData.find((c) => c.ma_danh_muc === hoveredCategoryId) ?? null
+    : null;
 
   // Top selling products
   const topProducts = useMemo(() => {
@@ -491,10 +623,10 @@ export const AdminDashboardPage: React.FC = () => {
 
   const maxTopRevenue = Math.max(...topProducts.map((t) => t.revenue), 1);
 
-  // Filtered, sorted & paginated Recent Orders Table
+  // Filtered, sorted & paginated Recent Orders Table (respects selected date range)
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
-    const list = db.don_hang.filter((o) => {
+    const list = scopedOrders.filter((o) => {
       if (orderStatusFilter !== 'ALL' && o.trang_thai !== orderStatusFilter) return false;
       if (q) {
         const hay = `${o.ma_tra_cuu} ${o.ten_nguoi_nhan} ${o.so_dien_thoai_nhan}`.toLowerCase();
@@ -518,7 +650,7 @@ export const AdminDashboardPage: React.FC = () => {
       }
       return compareValues(a.ngay_dat, b.ngay_dat, sortDir);
     });
-  }, [db, orderSearch, orderStatusFilter, sortField, sortDir]);
+  }, [db, scopedOrders, orderSearch, orderStatusFilter, sortField, sortDir]);
 
   const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
   const safeOrderPage = Math.min(orderPage, totalOrderPages);
@@ -542,72 +674,152 @@ export const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Toolbar: Title, Timeframe Segmented Control & Primary Actions */}
-      <div className="flex flex-col gap-4 rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-extrabold tracking-tight text-stone-900">
-              Tổng quan vận hành
-            </h1>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70"
-              role="status"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-              Dữ liệu thời gian thực
-            </span>
-          </div>
-          <p className="mt-1 text-xs sm:text-sm text-stone-500">
-            Theo dõi doanh thu thuần, luồng đơn COD, hiệu suất danh mục và tồn kho sản phẩm
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Timeframe Segmented Control */}
-          <div
-            className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs font-semibold"
-            role="group"
-            aria-label="Lọc khoảng thời gian thống kê"
-          >
-            {(
-              [
-                { key: 'all', label: 'Tất cả' },
-                { key: '30d', label: '30 ngày' },
-                { key: '7d', label: '7 ngày' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                aria-pressed={timeframe === opt.key}
-                onClick={() => setTimeframe(opt.key)}
-                className={`rounded-md px-2.5 py-1.5 transition-colors ${
-                  timeframe === opt.key
-                    ? 'bg-white text-brand-700 shadow-2xs ring-1 ring-stone-200/80 font-bold'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
+      {/* Top Toolbar: Title, Primary Actions & Flexible Date Range Filter */}
+      <div className="space-y-4 rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-extrabold tracking-tight text-stone-900">
+                Tổng quan vận hành
+              </h1>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200/70"
+                role="status"
               >
-                {opt.label}
-              </button>
-            ))}
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Dữ liệu thời gian thực
+              </span>
+            </div>
+            <p className="mt-1 text-xs sm:text-sm text-stone-500">
+              Theo dõi doanh thu thuần, luồng đơn COD, hiệu suất danh mục và tồn kho sản phẩm
+            </p>
           </div>
 
-          <Link
-            to="/admin/quan-ly-kho"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-bold text-stone-700 transition-colors hover:border-brand-500 hover:text-brand-700"
-          >
-            <PackagePlus size={15} aria-hidden="true" />
-            <span>Quản lý kho</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/admin/quan-ly-kho"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 text-xs font-bold text-stone-700 transition-colors hover:border-brand-500 hover:text-brand-700"
+            >
+              <PackagePlus size={15} aria-hidden="true" />
+              <span>Quản lý kho</span>
+            </Link>
 
-          <Link
-            to="/admin/quan-ly-san-pham/them"
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-brand-700"
-          >
-            <Plus size={15} aria-hidden="true" />
-            <span>Thêm sản phẩm</span>
-          </Link>
+            <Link
+              to="/admin/quan-ly-san-pham/them"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-brand-700"
+            >
+              <Plus size={15} aria-hidden="true" />
+              <span>Thêm sản phẩm</span>
+            </Link>
+          </div>
         </div>
+
+        {/* Flexible Date Range Bar */}
+        <div className="flex flex-col gap-2.5 border-t border-stone-100 pt-3.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-600 mr-1">
+              <Calendar size={14} className="text-brand-600" aria-hidden="true" />
+              <span>Thời gian:</span>
+            </span>
+            <div
+              className="inline-flex flex-wrap rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs font-semibold"
+              role="group"
+              aria-label="Chọn nhanh khoảng thời gian thống kê"
+            >
+              {(
+                [
+                  { key: 'all', label: 'Tất cả' },
+                  { key: '7d', label: '7 ngày' },
+                  { key: '30d', label: '30 ngày' },
+                  { key: '90d', label: '90 ngày' },
+                  { key: 'this_month', label: 'Tháng này' },
+                  { key: 'custom', label: 'Tùy chỉnh' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={timeframe === opt.key}
+                  onClick={() => {
+                    applyTimeframePreset(opt.key);
+                    setOrderPage(1);
+                  }}
+                  className={`rounded-md px-2.5 py-1.5 transition-colors ${
+                    timeframe === opt.key
+                      ? 'bg-white font-bold text-brand-700 shadow-2xs ring-1 ring-stone-200/80'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
+              <span className="shrink-0">Từ</span>
+              <input
+                type="date"
+                aria-label="Ngày bắt đầu thống kê"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(e) => {
+                  handleStartDateChange(e.target.value);
+                  setOrderPage(1);
+                }}
+                className="h-9 rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 tabular-nums transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+            </label>
+            <span className="text-xs font-semibold text-stone-400">→</span>
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600">
+              <span className="shrink-0">Đến</span>
+              <input
+                type="date"
+                aria-label="Ngày kết thúc thống kê"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => {
+                  handleEndDateChange(e.target.value);
+                  setOrderPage(1);
+                }}
+                className="h-9 rounded-lg border border-stone-300 bg-white px-2.5 text-xs font-semibold text-stone-800 tabular-nums transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+            </label>
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  applyTimeframePreset('all');
+                  setOrderPage(1);
+                }}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-stone-200 bg-stone-50 px-2.5 text-xs font-bold text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900"
+                title="Đặt lại về toàn bộ thời gian"
+              >
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>Đặt lại</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {(effectiveDateRange.from || effectiveDateRange.to) && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-stone-500">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-50/70 px-2 py-0.5 font-semibold text-brand-800">
+              Đang lọc:{' '}
+              {effectiveDateRange.from ? formatShortVNDate(effectiveDateRange.from) : 'Đầu kỳ'} –{' '}
+              {effectiveDateRange.to ? formatShortVNDate(effectiveDateRange.to) : 'Hiện tại'}
+            </span>
+            <span className="tabular-nums">
+              {scopedOrders.length} đơn hàng trong khoảng thời gian này
+            </span>
+            {effectiveDateRange.swapped && (
+              <span className="text-amber-700">
+                (Đã tự động hoán đổi vì ngày bắt đầu lớn hơn ngày kết thúc)
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 4 Primary KPI Stat Cards */}
@@ -757,7 +969,7 @@ export const AdminDashboardPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div
                 className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs font-semibold"
                 role="group"
@@ -788,6 +1000,37 @@ export const AdminDashboardPage: React.FC = () => {
                   Số đơn
                 </button>
               </div>
+
+              <div
+                className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs"
+                role="group"
+                aria-label="Chọn loại biểu đồ doanh thu"
+              >
+                {(
+                  [
+                    { key: 'bar', label: 'Biểu đồ cột', icon: <BarChart3 size={14} /> },
+                    { key: 'line', label: 'Biểu đồ đường', icon: <LineChart size={14} /> },
+                    { key: 'area', label: 'Biểu đồ miền', icon: <AreaChart size={14} /> },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={revenueChartType === t.key}
+                    aria-label={t.label}
+                    title={t.label}
+                    onClick={() => setRevenueChartType(t.key)}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                      revenueChartType === t.key
+                        ? 'bg-white text-brand-700 shadow-2xs ring-1 ring-stone-200/80'
+                        : 'text-stone-500 hover:text-stone-900'
+                    }`}
+                  >
+                    {t.icon}
+                  </button>
+                ))}
+              </div>
+
               <Link
                 to="/admin/don-hang"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-500 transition-colors hover:border-brand-400 hover:text-brand-700"
@@ -808,7 +1051,10 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           ) : (
             <div className="mt-5 flex-1 overflow-x-auto pb-1">
-              <div className="relative flex min-w-[460px] gap-3">
+              <div
+                className="relative flex gap-3"
+                style={{ minWidth: Math.max(460, revenueByDate.length * 46) }}
+              >
                 {/* Y-Axis labels (starts at 0) */}
                 <div
                   className="flex h-52 w-12 shrink-0 flex-col justify-between pb-6 text-right text-[11px] font-medium text-stone-400 tabular-nums"
@@ -840,155 +1086,424 @@ export const AdminDashboardPage: React.FC = () => {
                     ))}
                   </div>
 
-                  <div className="relative z-10 flex h-52 items-end justify-around gap-2 px-1">
-                    {revenueByDate.map((item) => {
-                      const metricVal = chartMetric === 'revenue' ? item.revenue : item.orders;
-                      const heightPct = Math.max(6, Math.round((metricVal / maxChartVal) * 100));
-                      const isHovered = hoveredBarKey === item.key;
+                  {revenueChartType === 'bar' ? (
+                    <div className="relative z-10 flex h-52 items-end justify-around gap-2 px-1">
+                      {revenueByDate.map((item) => {
+                        const metricVal = chartMetric === 'revenue' ? item.revenue : item.orders;
+                        const heightPct = Math.max(6, Math.round((metricVal / maxChartVal) * 100));
+                        const isHovered = hoveredBarKey === item.key;
 
-                      return (
-                        <div
-                          key={item.key}
-                          className="group relative flex h-full flex-1 flex-col items-center justify-end"
-                        >
-                          {/* Floating Hover / Focus Tooltip */}
-                          {isHovered && (
-                            <div
-                              role="tooltip"
-                              className="pointer-events-none absolute -top-2 z-20 -translate-y-full whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg"
-                            >
-                              <div className="font-bold text-emerald-300">{item.label}</div>
-                              <div className="tabular-nums">{formatVND(item.revenue)}</div>
-                              <div className="text-stone-300 tabular-nums">{item.orders} đơn hàng</div>
+                        return (
+                          <div
+                            key={item.key}
+                            className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                          >
+                            {isHovered && (
+                              <div
+                                role="tooltip"
+                                className="pointer-events-none absolute -top-2 z-20 -translate-y-full whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg"
+                              >
+                                <div className="font-bold text-emerald-300">{item.label}</div>
+                                <div className="tabular-nums">{formatVND(item.revenue)}</div>
+                                <div className="text-stone-300 tabular-nums">{item.orders} đơn hàng</div>
+                              </div>
+                            )}
+
+                            <div className="flex h-[calc(100%-24px)] w-full max-w-10 items-end justify-center">
+                              <button
+                                type="button"
+                                onMouseEnter={() => setHoveredBarKey(item.key)}
+                                onMouseLeave={() => setHoveredBarKey(null)}
+                                onFocus={() => setHoveredBarKey(item.key)}
+                                onBlur={() => setHoveredBarKey(null)}
+                                aria-label={`Ngày ${item.label}: ${formatVND(item.revenue)}, ${item.orders} đơn`}
+                                style={{ height: `${heightPct}%` }}
+                                className={`w-full rounded-t-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                                  chartMetric === 'revenue'
+                                    ? isHovered
+                                      ? 'bg-brand-500'
+                                      : 'bg-brand-600'
+                                    : isHovered
+                                    ? 'bg-gold-400'
+                                    : 'bg-gold-500'
+                                }`}
+                              />
                             </div>
-                          )}
 
-                          {/* Bar Track + Interactive Bar */}
-                          <div className="flex h-[calc(100%-24px)] w-full max-w-10 items-end justify-center">
-                            <button
-                              type="button"
-                              onMouseEnter={() => setHoveredBarKey(item.key)}
-                              onMouseLeave={() => setHoveredBarKey(null)}
-                              onFocus={() => setHoveredBarKey(item.key)}
-                              onBlur={() => setHoveredBarKey(null)}
-                              aria-label={`Ngày ${item.label}: ${formatVND(item.revenue)}, ${item.orders} đơn`}
-                              style={{ height: `${heightPct}%` }}
-                              className={`w-full rounded-t-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                                chartMetric === 'revenue'
-                                  ? isHovered
-                                    ? 'bg-brand-500'
-                                    : 'bg-brand-600'
-                                  : isHovered
-                                  ? 'bg-gold-400'
-                                  : 'bg-gold-500'
-                              }`}
-                            />
+                            <span className="mt-1.5 h-4 text-[11px] font-semibold text-stone-500 tabular-nums">
+                              {item.label}
+                            </span>
                           </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Line / Area Chart View */
+                    <div className="relative z-10 flex h-52 flex-col">
+                      <div className="relative h-[calc(100%-24px)] w-full">
+                        {(() => {
+                          const svgW = 600;
+                          const svgH = 180;
+                          const padX = 24;
+                          const padY = 12;
+                          const plotW = svgW - padX * 2;
+                          const plotH = svgH - padY * 2;
+                          const strokeColor = chartMetric === 'revenue' ? '#15803d' : '#d97706';
+                          const fillColor = chartMetric === 'revenue' ? '#16a34a' : '#f59e0b';
+                          const pts = revenueByDate.map((item, idx) => {
+                            const val = chartMetric === 'revenue' ? item.revenue : item.orders;
+                            const x =
+                              revenueByDate.length === 1
+                                ? svgW / 2
+                                : padX + (idx / (revenueByDate.length - 1)) * plotW;
+                            const y = padY + plotH - (val / maxChartVal) * plotH;
+                            return { item, x, y };
+                          });
+                          const linePoints = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+                          const areaPath =
+                            pts.length > 0
+                              ? `M ${pts[0].x.toFixed(1)},${(padY + plotH).toFixed(1)} ${pts
+                                  .map((p) => `L ${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+                                  .join(' ')} L ${pts[pts.length - 1].x.toFixed(1)},${(
+                                  padY + plotH
+                                ).toFixed(1)} Z`
+                              : '';
 
-                          {/* X-Axis label */}
-                          <span className="mt-1.5 h-4 text-[11px] font-semibold text-stone-500 tabular-nums">
+                          return (
+                            <>
+                              <svg
+                                viewBox={`0 0 ${svgW} ${svgH}`}
+                                preserveAspectRatio="none"
+                                className="h-full w-full overflow-visible"
+                                aria-label={
+                                  revenueChartType === 'area'
+                                    ? 'Biểu đồ miền doanh thu theo ngày'
+                                    : 'Biểu đồ đường doanh thu theo ngày'
+                                }
+                              >
+                                {revenueChartType === 'area' && areaPath && (
+                                  <path d={areaPath} fill={fillColor} fillOpacity="0.14" />
+                                )}
+                                {pts.length > 1 && (
+                                  <polyline
+                                    fill="none"
+                                    stroke={strokeColor}
+                                    strokeWidth="2.5"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={linePoints}
+                                  />
+                                )}
+                                {pts.map(({ item, x, y }) => {
+                                  const isHovered = hoveredBarKey === item.key;
+                                  return (
+                                    <g key={item.key}>
+                                      {isHovered && (
+                                        <line
+                                          x1={x}
+                                          x2={x}
+                                          y1={padY}
+                                          y2={padY + plotH}
+                                          stroke={strokeColor}
+                                          strokeOpacity="0.3"
+                                          strokeDasharray="3 3"
+                                        />
+                                      )}
+                                      <circle
+                                        cx={x}
+                                        cy={y}
+                                        r={isHovered ? 6 : 4}
+                                        fill="#ffffff"
+                                        stroke={strokeColor}
+                                        strokeWidth={isHovered ? 3 : 2.25}
+                                        className="cursor-pointer transition-all duration-150"
+                                        onMouseEnter={() => setHoveredBarKey(item.key)}
+                                        onMouseLeave={() => setHoveredBarKey(null)}
+                                      />
+                                    </g>
+                                  );
+                                })}
+                              </svg>
+
+                              {/* Interactive hover tooltip overlay for Line/Area */}
+                              {hoveredBarKey && (() => {
+                                const hitIdx = revenueByDate.findIndex((d) => d.key === hoveredBarKey);
+                                if (hitIdx === -1) return null;
+                                const hit = revenueByDate[hitIdx];
+                                const leftPct =
+                                  revenueByDate.length === 1
+                                    ? 50
+                                    : Math.min(
+                                        88,
+                                        Math.max(12, (hitIdx / (revenueByDate.length - 1)) * 100)
+                                      );
+                                return (
+                                  <div
+                                    role="tooltip"
+                                    style={{ left: `${leftPct}%` }}
+                                    className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 whitespace-nowrap rounded-lg bg-stone-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg"
+                                  >
+                                    <div className="font-bold text-emerald-300">{hit.label}</div>
+                                    <div className="tabular-nums">{formatVND(hit.revenue)}</div>
+                                    <div className="text-stone-300 tabular-nums">{hit.orders} đơn hàng</div>
+                                  </div>
+                                );
+                              })()}
+                            </>
+                          );
+                        })()}
+                      </div>
+
+                      {/* X-Axis labels */}
+                      <div className="mt-1.5 flex h-4 items-center justify-between px-2">
+                        {revenueByDate.map((item) => (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onMouseEnter={() => setHoveredBarKey(item.key)}
+                            onMouseLeave={() => setHoveredBarKey(null)}
+                            onFocus={() => setHoveredBarKey(item.key)}
+                            onBlur={() => setHoveredBarKey(null)}
+                            className={`text-[11px] font-semibold tabular-nums transition-colors ${
+                              hoveredBarKey === item.key ? 'text-brand-700' : 'text-stone-500'
+                            }`}
+                          >
                             {item.label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Order Status Donut */}
+        {/* Order Status Chart (Donut / Stacked Bar / Horizontal Bar) */}
         <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5 xl:col-span-4">
-          <div>
-            <h2 className="text-base font-bold text-stone-900">Phân bổ trạng thái đơn COD</h2>
-            <p className="mt-0.5 text-xs text-stone-500">
-              Di chuột vào từng trạng thái để xem tỷ trọng chi tiết
-            </p>
-          </div>
-
-          <div className="mt-5 flex flex-1 flex-col items-center justify-between gap-5 sm:flex-row xl:flex-col">
-            <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
-              <svg viewBox="0 0 160 160" className="h-full w-full" aria-label="Biểu đồ phân bổ trạng thái đơn hàng">
-                <circle
-                  cx="80"
-                  cy="80"
-                  r="56"
-                  fill="none"
-                  stroke="#f1f5f3"
-                  strokeWidth="18"
-                />
-                {statusChartData.map((seg) =>
-                  seg.count > 0 ? (
-                    <circle
-                      key={seg.status}
-                      cx="80"
-                      cy="80"
-                      r="56"
-                      fill="none"
-                      stroke={seg.stroke}
-                      strokeWidth={hoveredStatus === seg.status ? 22 : 18}
-                      strokeDasharray={`${seg.dash} ${seg.circumference - seg.dash}`}
-                      strokeDashoffset={seg.offset}
-                      transform="rotate(-90 80 80)"
-                      className="cursor-pointer transition-all duration-150"
-                      style={{
-                        opacity: hoveredStatus && hoveredStatus !== seg.status ? 0.35 : 1,
-                      }}
-                      onMouseEnter={() => setHoveredStatus(seg.status)}
-                      onMouseLeave={() => setHoveredStatus(null)}
-                    />
-                  ) : null
-                )}
-              </svg>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <strong className="text-2xl font-extrabold text-stone-900 tabular-nums">
-                  {activeDonutSeg ? activeDonutSeg.count : scopedOrders.length}
-                </strong>
-                <span className="max-w-[92px] truncate text-[11px] font-semibold text-stone-500">
-                  {activeDonutSeg ? `${activeDonutSeg.percent}% · ${activeDonutSeg.label}` : 'Tổng đơn'}
-                </span>
-              </div>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-stone-900">Phân bổ trạng thái đơn COD</h2>
+              <p className="mt-0.5 text-xs text-stone-500">
+                Nhấn vào trạng thái để lọc nhanh bảng đơn hàng bên dưới
+              </p>
             </div>
-
-            <div className="w-full space-y-1.5">
-              {statusChartData.map((seg) => (
+            <div
+              className="inline-flex shrink-0 rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs"
+              role="group"
+              aria-label="Chọn loại biểu đồ trạng thái đơn"
+            >
+              {(
+                [
+                  { key: 'donut', label: 'Biểu đồ vòng', icon: <PieChart size={14} /> },
+                  { key: 'stacked', label: 'Thanh tỷ trọng', icon: <AlignLeft size={14} /> },
+                  { key: 'hbar', label: 'Biểu đồ cột ngang', icon: <BarChart3 size={14} /> },
+                ] as const
+              ).map((t) => (
                 <button
-                  key={seg.status}
+                  key={t.key}
                   type="button"
-                  onMouseEnter={() => setHoveredStatus(seg.status)}
-                  onMouseLeave={() => setHoveredStatus(null)}
-                  onFocus={() => setHoveredStatus(seg.status)}
-                  onBlur={() => setHoveredStatus(null)}
-                  onClick={() => {
-                    setOrderStatusFilter((prev) => (prev === seg.status ? 'ALL' : seg.status));
-                    setOrderPage(1);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
-                    hoveredStatus === seg.status || orderStatusFilter === seg.status
-                      ? 'bg-stone-100 font-bold text-stone-900'
-                      : 'text-stone-600 hover:bg-stone-50'
+                  aria-pressed={statusChartType === t.key}
+                  aria-label={t.label}
+                  title={t.label}
+                  onClick={() => setStatusChartType(t.key)}
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    statusChartType === t.key
+                      ? 'bg-white text-brand-700 shadow-2xs ring-1 ring-stone-200/80'
+                      : 'text-stone-500 hover:text-stone-900'
                   }`}
                 >
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${seg.dot}`} aria-hidden="true" />
-                    <span className="truncate">{seg.label}</span>
-                  </span>
-                  <span className="whitespace-nowrap font-bold text-stone-900 tabular-nums">
-                    {seg.count}{' '}
-                    <span className="font-medium text-stone-400">({seg.percent}%)</span>
-                  </span>
+                  {t.icon}
                 </button>
               ))}
             </div>
           </div>
+
+          {statusChartType === 'donut' && (
+            <div className="mt-5 flex flex-1 flex-col items-center justify-between gap-5 sm:flex-row xl:flex-col">
+              <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 160 160" className="h-full w-full" aria-label="Biểu đồ phân bổ trạng thái đơn hàng">
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="56"
+                    fill="none"
+                    stroke="#f1f5f3"
+                    strokeWidth="18"
+                  />
+                  {statusChartData.map((seg) =>
+                    seg.count > 0 ? (
+                      <circle
+                        key={seg.status}
+                        cx="80"
+                        cy="80"
+                        r="56"
+                        fill="none"
+                        stroke={seg.stroke}
+                        strokeWidth={hoveredStatus === seg.status ? 22 : 18}
+                        strokeDasharray={`${seg.dash} ${seg.circumference - seg.dash}`}
+                        strokeDashoffset={seg.offset}
+                        transform="rotate(-90 80 80)"
+                        className="cursor-pointer transition-all duration-150"
+                        style={{
+                          opacity: hoveredStatus && hoveredStatus !== seg.status ? 0.35 : 1,
+                        }}
+                        onMouseEnter={() => setHoveredStatus(seg.status)}
+                        onMouseLeave={() => setHoveredStatus(null)}
+                      />
+                    ) : null
+                  )}
+                </svg>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <strong className="text-2xl font-extrabold text-stone-900 tabular-nums">
+                    {activeDonutSeg ? activeDonutSeg.count : scopedOrders.length}
+                  </strong>
+                  <span className="max-w-[92px] truncate text-[11px] font-semibold text-stone-500">
+                    {activeDonutSeg ? `${activeDonutSeg.percent}% · ${activeDonutSeg.label}` : 'Tổng đơn'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="w-full space-y-1.5">
+                {statusChartData.map((seg) => (
+                  <button
+                    key={seg.status}
+                    type="button"
+                    onMouseEnter={() => setHoveredStatus(seg.status)}
+                    onMouseLeave={() => setHoveredStatus(null)}
+                    onFocus={() => setHoveredStatus(seg.status)}
+                    onBlur={() => setHoveredStatus(null)}
+                    onClick={() => {
+                      setOrderStatusFilter((prev) => (prev === seg.status ? 'ALL' : seg.status));
+                      setOrderPage(1);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      hoveredStatus === seg.status || orderStatusFilter === seg.status
+                        ? 'bg-stone-100 font-bold text-stone-900'
+                        : 'text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${seg.dot}`} aria-hidden="true" />
+                      <span className="truncate">{seg.label}</span>
+                    </span>
+                    <span className="whitespace-nowrap font-bold text-stone-900 tabular-nums">
+                      {seg.count}{' '}
+                      <span className="font-medium text-stone-400">({seg.percent}%)</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {statusChartType === 'stacked' && (
+            <div className="mt-5 flex flex-1 flex-col justify-between gap-4">
+              <div>
+                <div className="mb-2 flex items-baseline justify-between">
+                  <span className="text-xs font-semibold text-stone-500">Tổng số đơn trong kỳ</span>
+                  <strong className="text-xl font-extrabold text-stone-900 tabular-nums">
+                    {scopedOrders.length} đơn
+                  </strong>
+                </div>
+                <div
+                  className="flex h-5 w-full overflow-hidden rounded-full bg-stone-100"
+                  role="img"
+                  aria-label="Thanh tỷ trọng trạng thái đơn hàng"
+                >
+                  {statusChartData.map((seg) =>
+                    seg.count > 0 ? (
+                      <div
+                        key={seg.status}
+                        title={`${seg.label}: ${seg.count} đơn (${seg.percent}%)`}
+                        style={{
+                          width: `${(seg.count / Math.max(scopedOrders.length, 1)) * 100}%`,
+                          backgroundColor: seg.stroke,
+                          opacity: hoveredStatus && hoveredStatus !== seg.status ? 0.4 : 1,
+                        }}
+                        className="h-full transition-opacity duration-150"
+                        onMouseEnter={() => setHoveredStatus(seg.status)}
+                        onMouseLeave={() => setHoveredStatus(null)}
+                      />
+                    ) : null
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {statusChartData.map((seg) => (
+                  <button
+                    key={seg.status}
+                    type="button"
+                    onMouseEnter={() => setHoveredStatus(seg.status)}
+                    onMouseLeave={() => setHoveredStatus(null)}
+                    onClick={() => {
+                      setOrderStatusFilter((prev) => (prev === seg.status ? 'ALL' : seg.status));
+                      setOrderPage(1);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                      hoveredStatus === seg.status || orderStatusFilter === seg.status
+                        ? 'bg-stone-100 font-bold text-stone-900'
+                        : 'text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${seg.dot}`} aria-hidden="true" />
+                      <span className="truncate">{seg.label}</span>
+                    </span>
+                    <span className="whitespace-nowrap font-bold text-stone-900 tabular-nums">
+                      {seg.count} đơn{' '}
+                      <span className="font-medium text-stone-400">({seg.percent}%)</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {statusChartType === 'hbar' && (
+            <div className="mt-5 flex flex-1 flex-col justify-center space-y-3">
+              {statusChartData.map((seg) => {
+                const widthPct = seg.count > 0 ? Math.max(6, Math.round((seg.count / maxStatusCount) * 100)) : 0;
+                return (
+                  <button
+                    key={seg.status}
+                    type="button"
+                    onClick={() => {
+                      setOrderStatusFilter((prev) => (prev === seg.status ? 'ALL' : seg.status));
+                      setOrderPage(1);
+                    }}
+                    className={`block w-full rounded-lg p-1.5 text-left transition-colors ${
+                      orderStatusFilter === seg.status ? 'bg-stone-100' : 'hover:bg-stone-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-2 font-semibold text-stone-700">
+                        <span className={`h-2 w-2 rounded-full ${seg.dot}`} aria-hidden="true" />
+                        <span>{seg.label}</span>
+                      </span>
+                      <span className="font-bold text-stone-900 tabular-nums">
+                        {seg.count} <span className="font-medium text-stone-400">({seg.percent}%)</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${widthPct}%`, backgroundColor: seg.stroke }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Analytics Row 2: Category Performance + Top Selling Products */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Hiệu suất danh mục và sản phẩm bán chạy">
-        {/* Category Horizontal Bar Ranking */}
+        {/* Category Performance (Horizontal Bar / Donut Share / Vertical Bar) */}
         <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -999,51 +1514,198 @@ export const AdminDashboardPage: React.FC = () => {
                   : 'Phân bổ số lượng sản phẩm theo từng danh mục'}
               </p>
             </div>
-            <Link
-              to="/admin/quan-ly-danh-muc"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-500 transition-colors hover:border-brand-400 hover:text-brand-700"
-              title="Quản lý danh mục"
-              aria-label="Quản lý danh mục"
-            >
-              <ArrowUpRight size={15} />
-            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div
+                className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs"
+                role="group"
+                aria-label="Chọn loại biểu đồ danh mục"
+              >
+                {(
+                  [
+                    { key: 'hbar', label: 'Biểu đồ cột ngang', icon: <AlignLeft size={14} /> },
+                    { key: 'donut', label: 'Biểu đồ vòng tỷ trọng', icon: <PieChart size={14} /> },
+                    { key: 'vbar', label: 'Biểu đồ cột dọc', icon: <BarChart3 size={14} /> },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={categoryChartType === t.key}
+                    aria-label={t.label}
+                    title={t.label}
+                    onClick={() => setCategoryChartType(t.key)}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                      categoryChartType === t.key
+                        ? 'bg-white text-brand-700 shadow-2xs ring-1 ring-stone-200/80'
+                        : 'text-stone-500 hover:text-stone-900'
+                    }`}
+                  >
+                    {t.icon}
+                  </button>
+                ))}
+              </div>
+              <Link
+                to="/admin/quan-ly-danh-muc"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-500 transition-colors hover:border-brand-400 hover:text-brand-700"
+                title="Quản lý danh mục"
+                aria-label="Quản lý danh mục"
+              >
+                <ArrowUpRight size={15} />
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-4 space-y-3.5">
-            {categoryStats.map((cat) => {
-              const metric = hasCategoryRevenue ? cat.revenue : cat.productCount;
-              const pct = Math.max(metric > 0 ? 6 : 2, Math.round((metric / maxCategoryMetric) * 100));
-              return (
-                <button
-                  key={cat.ma_danh_muc}
-                  type="button"
-                  onClick={() => navigate(`/admin/quan-ly-danh-muc/${cat.ma_danh_muc}`)}
-                  className="group block w-full rounded-lg p-1.5 text-left transition-colors hover:bg-stone-50"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-stone-800 group-hover:text-brand-700">
-                      {cat.ten_danh_muc}
+          {categoryChartType === 'hbar' && (
+            <div className="mt-4 space-y-3.5">
+              {categoryStats.map((cat, idx) => {
+                const metric = hasCategoryRevenue ? cat.revenue : cat.productCount;
+                const pct = Math.max(metric > 0 ? 6 : 2, Math.round((metric / maxCategoryMetric) * 100));
+                const barColor = CATEGORY_CHART_COLORS[idx % CATEGORY_CHART_COLORS.length];
+                return (
+                  <button
+                    key={cat.ma_danh_muc}
+                    type="button"
+                    onClick={() => navigate(`/admin/quan-ly-danh-muc/${cat.ma_danh_muc}`)}
+                    className="group block w-full rounded-lg p-1.5 text-left transition-colors hover:bg-stone-50"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-stone-800 group-hover:text-brand-700">
+                        {cat.ten_danh_muc}
+                      </span>
+                      <span className="whitespace-nowrap text-stone-500 tabular-nums">
+                        <strong className="font-bold text-stone-900">
+                          {hasCategoryRevenue ? formatVND(cat.revenue) : `${cat.productCount} SP`}
+                        </strong>
+                        {hasCategoryRevenue && ` · ${cat.sold} đã bán · ${cat.productCount} SP`}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%`, backgroundColor: barColor }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {categoryChartType === 'donut' && (
+            <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row">
+              <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 160 160" className="h-full w-full" aria-label="Biểu đồ tỷ trọng theo danh mục">
+                  <circle cx="80" cy="80" r="56" fill="none" stroke="#f1f5f3" strokeWidth="18" />
+                  {categoryDonutData.map((seg) =>
+                    seg.value > 0 ? (
+                      <circle
+                        key={seg.ma_danh_muc}
+                        cx="80"
+                        cy="80"
+                        r="56"
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={hoveredCategoryId === seg.ma_danh_muc ? 22 : 18}
+                        strokeDasharray={`${seg.dash} ${seg.circumference - seg.dash}`}
+                        strokeDashoffset={seg.offset}
+                        transform="rotate(-90 80 80)"
+                        className="cursor-pointer transition-all duration-150"
+                        style={{
+                          opacity:
+                            hoveredCategoryId && hoveredCategoryId !== seg.ma_danh_muc ? 0.35 : 1,
+                        }}
+                        onMouseEnter={() => setHoveredCategoryId(seg.ma_danh_muc)}
+                        onMouseLeave={() => setHoveredCategoryId(null)}
+                        onClick={() => navigate(`/admin/quan-ly-danh-muc/${seg.ma_danh_muc}`)}
+                      />
+                    ) : null
+                  )}
+                </svg>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+                  <strong className="text-base font-extrabold text-stone-900 tabular-nums">
+                    {activeCategorySeg
+                      ? `${activeCategorySeg.percent}%`
+                      : hasCategoryRevenue
+                      ? formatCompactVND(totalRevenue)
+                      : `${db.san_pham.length} SP`}
+                  </strong>
+                  <span className="max-w-[92px] truncate text-[11px] font-semibold text-stone-500">
+                    {activeCategorySeg ? activeCategorySeg.ten_danh_muc : 'Tổng danh mục'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="w-full space-y-1.5">
+                {categoryDonutData.map((seg) => (
+                  <button
+                    key={seg.ma_danh_muc}
+                    type="button"
+                    onMouseEnter={() => setHoveredCategoryId(seg.ma_danh_muc)}
+                    onMouseLeave={() => setHoveredCategoryId(null)}
+                    onClick={() => navigate(`/admin/quan-ly-danh-muc/${seg.ma_danh_muc}`)}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
+                      hoveredCategoryId === seg.ma_danh_muc
+                        ? 'bg-stone-100 font-bold text-stone-900'
+                        : 'text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: seg.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate font-semibold text-stone-800">{seg.ten_danh_muc}</span>
                     </span>
-                    <span className="whitespace-nowrap text-stone-500 tabular-nums">
-                      <strong className="font-bold text-stone-900">
-                        {hasCategoryRevenue ? formatVND(cat.revenue) : `${cat.productCount} SP`}
-                      </strong>
-                      {hasCategoryRevenue && ` · ${cat.sold} đã bán · ${cat.productCount} SP`}
+                    <span className="whitespace-nowrap font-bold text-stone-900 tabular-nums">
+                      {hasCategoryRevenue ? formatCompactVND(seg.revenue) : `${seg.productCount} SP`}{' '}
+                      <span className="font-medium text-stone-400">({seg.percent}%)</span>
                     </span>
-                  </div>
-                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-stone-100">
-                    <div
-                      className="h-full rounded-full bg-brand-600 transition-all duration-500 group-hover:bg-brand-500"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {categoryChartType === 'vbar' && (
+            <div className="mt-5 overflow-x-auto pb-1">
+              <div className="flex h-48 min-w-[300px] items-end justify-around gap-3 border-b border-stone-200 px-2 pt-5">
+                {categoryDonutData.map((cat) => {
+                  const heightPct = Math.max(
+                    cat.value > 0 ? 10 : 3,
+                    Math.round((cat.value / maxCategoryMetric) * 100)
+                  );
+                  return (
+                    <button
+                      key={cat.ma_danh_muc}
+                      type="button"
+                      onClick={() => navigate(`/admin/quan-ly-danh-muc/${cat.ma_danh_muc}`)}
+                      className="group flex h-full min-w-[64px] flex-1 flex-col items-center justify-end"
+                      title={`${cat.ten_danh_muc}: ${
+                        hasCategoryRevenue ? formatVND(cat.revenue) : `${cat.productCount} SP`
+                      }`}
+                    >
+                      <span className="mb-1 text-[11px] font-bold text-stone-700 tabular-nums">
+                        {hasCategoryRevenue ? formatCompactVND(cat.revenue) : `${cat.productCount}`}
+                      </span>
+                      <div className="flex h-[calc(100%-42px)] w-full max-w-12 items-end justify-center">
+                        <div
+                          className="w-full rounded-t-md transition-all duration-300 group-hover:opacity-85"
+                          style={{ height: `${heightPct}%`, backgroundColor: cat.color }}
+                        />
+                      </div>
+                      <span className="mt-2 line-clamp-1 max-w-[84px] text-[11px] font-semibold text-stone-600 group-hover:text-brand-700">
+                        {cat.ten_danh_muc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Top Selling Products */}
+        {/* Top Selling Products (Ranked List / Vertical Bar Comparison) */}
         <div className="min-w-0 overflow-hidden rounded-xl border border-stone-200/90 bg-white p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -1052,21 +1714,51 @@ export const AdminDashboardPage: React.FC = () => {
                 Xếp hạng theo doanh thu thực tế (không tính đơn hủy)
               </p>
             </div>
-            <Link
-              to="/admin/quan-ly-san-pham"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-500 transition-colors hover:border-brand-400 hover:text-brand-700"
-              title="Quản lý sản phẩm"
-              aria-label="Quản lý sản phẩm"
-            >
-              <ArrowUpRight size={15} />
-            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <div
+                className="inline-flex rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-xs"
+                role="group"
+                aria-label="Chọn loại hiển thị top sản phẩm"
+              >
+                {(
+                  [
+                    { key: 'list', label: 'Danh sách xếp hạng', icon: <ListOrdered size={14} /> },
+                    { key: 'vbar', label: 'Biểu đồ cột so sánh', icon: <BarChart3 size={14} /> },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={topProductChartType === t.key}
+                    aria-label={t.label}
+                    title={t.label}
+                    onClick={() => setTopProductChartType(t.key)}
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                      topProductChartType === t.key
+                        ? 'bg-white text-brand-700 shadow-2xs ring-1 ring-stone-200/80'
+                        : 'text-stone-500 hover:text-stone-900'
+                    }`}
+                  >
+                    {t.icon}
+                  </button>
+                ))}
+              </div>
+              <Link
+                to="/admin/quan-ly-san-pham"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 text-stone-500 transition-colors hover:border-brand-400 hover:text-brand-700"
+                title="Quản lý sản phẩm"
+                aria-label="Quản lý sản phẩm"
+              >
+                <ArrowUpRight size={15} />
+              </Link>
+            </div>
           </div>
 
           {topProducts.length === 0 ? (
             <div className="py-12 text-center text-sm text-stone-500">
-              Chưa có dữ liệu sản phẩm bán ra.
+              Chưa có dữ liệu sản phẩm bán ra trong khoảng thời gian này.
             </div>
-          ) : (
+          ) : topProductChartType === 'list' ? (
             <div className="mt-4 space-y-2.5">
               {topProducts.map((tp, idx) => {
                 const sharePct = Math.max(8, Math.round((tp.revenue / maxTopRevenue) * 100));
@@ -1115,6 +1807,42 @@ export const AdminDashboardPage: React.FC = () => {
                   </Link>
                 );
               })}
+            </div>
+          ) : (
+            <div className="mt-5 overflow-x-auto pb-1">
+              <div className="flex h-52 min-w-[340px] items-end justify-around gap-3 border-b border-stone-200 px-2 pt-5">
+                {topProducts.map((tp, idx) => {
+                  const heightPct = Math.max(10, Math.round((tp.revenue / maxTopRevenue) * 100));
+                  return (
+                    <Link
+                      key={tp.id}
+                      to={`/admin/quan-ly-san-pham/${tp.id}`}
+                      title={`${tp.name}: ${formatVND(tp.revenue)} (${tp.qty} SP)`}
+                      className="group flex h-full min-w-[60px] flex-1 flex-col items-center justify-end"
+                    >
+                      <span className="mb-1 text-[11px] font-bold text-brand-700 tabular-nums">
+                        {formatCompactVND(tp.revenue)}
+                      </span>
+                      <div className="flex h-[calc(100%-54px)] w-full max-w-12 items-end justify-center">
+                        <div
+                          className={`w-full rounded-t-md transition-all duration-300 ${
+                            idx === 0
+                              ? 'bg-brand-600 group-hover:bg-brand-500'
+                              : 'bg-brand-500/80 group-hover:bg-brand-600'
+                          }`}
+                          style={{ height: `${heightPct}%` }}
+                        />
+                      </div>
+                      <span className="mt-1.5 line-clamp-1 max-w-[78px] text-[11px] font-bold text-stone-700 group-hover:text-brand-700">
+                        #{idx + 1} {tp.name}
+                      </span>
+                      <span className="text-[10px] font-medium text-stone-400 tabular-nums">
+                        {tp.qty} SP
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
