@@ -742,7 +742,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             {/* Tablet & Desktop Segmented Buttons (>= 640px) */}
             <div
-              className="hidden sm:inline-flex flex-wrap items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs font-semibold"
+              className="hidden sm:inline-flex flex-wrap items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs font-semibold"
               role="group"
               aria-label="Chọn nhanh khoảng thời gian thống kê"
             >
@@ -764,9 +764,9 @@ export const AdminDashboardPage: React.FC = () => {
                     applyTimeframePreset(opt.key);
                     setOrderPage(1);
                   }}
-                  className={`inline-flex h-8 shrink-0 items-center justify-center rounded-md px-3 text-xs font-semibold leading-none transition-colors ${
+                  className={`inline-flex h-9 shrink-0 items-center justify-center px-3 text-xs font-semibold leading-none transition-colors ${
                     timeframe === opt.key
-                      ? 'bg-brand-600 text-white shadow-2xs'
+                      ? 'bg-brand-600 text-white'
                       : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                   }`}
                 >
@@ -991,7 +991,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs font-semibold"
+                className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs font-semibold"
                 role="group"
                 aria-label="Chọn chỉ số biểu đồ"
               >
@@ -999,9 +999,9 @@ export const AdminDashboardPage: React.FC = () => {
                   type="button"
                   aria-pressed={chartMetric === 'revenue'}
                   onClick={() => setChartMetric('revenue')}
-                  className={`inline-flex h-full shrink-0 items-center justify-center rounded-md px-3 text-xs font-semibold leading-none transition-colors ${
+                  className={`inline-flex h-full shrink-0 items-center justify-center px-3 text-xs font-semibold leading-none transition-colors ${
                     chartMetric === 'revenue'
-                      ? 'bg-brand-600 text-white shadow-2xs'
+                      ? 'bg-brand-600 text-white'
                       : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                   }`}
                 >
@@ -1011,9 +1011,9 @@ export const AdminDashboardPage: React.FC = () => {
                   type="button"
                   aria-pressed={chartMetric === 'orders'}
                   onClick={() => setChartMetric('orders')}
-                  className={`inline-flex h-full shrink-0 items-center justify-center rounded-md px-3 text-xs font-semibold leading-none transition-colors ${
+                  className={`inline-flex h-full shrink-0 items-center justify-center px-3 text-xs font-semibold leading-none transition-colors ${
                     chartMetric === 'orders'
-                      ? 'bg-brand-600 text-white shadow-2xs'
+                      ? 'bg-brand-600 text-white'
                       : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                   }`}
                 >
@@ -1022,7 +1022,7 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
 
               <div
-                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs"
+                className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs"
                 role="group"
                 aria-label="Chọn loại biểu đồ doanh thu"
               >
@@ -1040,9 +1040,9 @@ export const AdminDashboardPage: React.FC = () => {
                     aria-label={t.label}
                     title={t.label}
                     onClick={() => setRevenueChartType(t.key)}
-                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center rounded-md transition-colors ${
+                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center transition-colors ${
                       revenueChartType === t.key
-                        ? 'bg-brand-600 text-white shadow-2xs'
+                        ? 'bg-brand-600 text-white'
                         : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                     }`}
                   >
@@ -1310,7 +1310,7 @@ export const AdminDashboardPage: React.FC = () => {
               </p>
             </div>
             <div
-              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs"
+              className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs"
               role="group"
               aria-label="Chọn loại biểu đồ trạng thái đơn"
             >
@@ -1328,9 +1328,9 @@ export const AdminDashboardPage: React.FC = () => {
                   aria-label={t.label}
                   title={t.label}
                   onClick={() => setStatusChartType(t.key)}
-                  className={`inline-flex h-full aspect-square shrink-0 items-center justify-center rounded-md transition-colors ${
+                  className={`inline-flex h-full aspect-square shrink-0 items-center justify-center transition-colors ${
                     statusChartType === t.key
-                      ? 'bg-brand-600 text-white shadow-2xs'
+                      ? 'bg-brand-600 text-white'
                       : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                   }`}
                 >
@@ -1536,7 +1536,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div
-                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs"
+                className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs"
                 role="group"
                 aria-label="Chọn loại biểu đồ danh mục"
               >
@@ -1554,9 +1554,9 @@ export const AdminDashboardPage: React.FC = () => {
                     aria-label={t.label}
                     title={t.label}
                     onClick={() => setCategoryChartType(t.key)}
-                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center rounded-md transition-colors ${
+                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center transition-colors ${
                       categoryChartType === t.key
-                        ? 'bg-brand-600 text-white shadow-2xs'
+                        ? 'bg-brand-600 text-white'
                         : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                     }`}
                   >
@@ -1736,7 +1736,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <div
-                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-stone-200 bg-stone-100/75 p-1 text-xs"
+                className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs"
                 role="group"
                 aria-label="Chọn loại hiển thị top sản phẩm"
               >
@@ -1753,9 +1753,9 @@ export const AdminDashboardPage: React.FC = () => {
                     aria-label={t.label}
                     title={t.label}
                     onClick={() => setTopProductChartType(t.key)}
-                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center rounded-md transition-colors ${
+                    className={`inline-flex h-full aspect-square shrink-0 items-center justify-center transition-colors ${
                       topProductChartType === t.key
-                        ? 'bg-brand-600 text-white shadow-2xs'
+                        ? 'bg-brand-600 text-white'
                         : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
                     }`}
                   >

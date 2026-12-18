@@ -282,6 +282,19 @@
   flex-shrink: 0;
 }
 
+.admin-shell .admin-promo-tabs,
+.admin-shell .admin-promo-presets {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--admin-radius-md);
+  background: var(--admin-surface-subtle);
+}
+
 .admin-shell .admin-promo-tab,
 .admin-shell .admin-promo-preset-btn {
   display: inline-flex;
@@ -289,11 +302,25 @@
   justify-content: center;
   height: var(--admin-control-h-sm);
   padding: 0 12px;
-  border-radius: var(--admin-radius-md);
+  border: none;
+  border-radius: 0;
+  background: transparent;
   line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.admin-shell .admin-promo-tab:hover:not(.active),
+.admin-shell .admin-promo-preset-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--admin-text);
+}
+
+.admin-shell .admin-promo-tab.active,
+.admin-shell .admin-promo-preset-btn.active {
+  background: var(--admin-primary);
+  color: #ffffff;
 }
 
 .admin-shell .admin-promo-tab-count {
@@ -468,10 +495,29 @@
 
 /* Status Filter Strip */
 .admin-shell .admin-status-strip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--admin-border-strong);
+  border-radius: var(--admin-radius-md);
+  background: var(--admin-surface-subtle);
+}
+
+.admin-shell .admin-status-strip > .btn {
+  border: none;
+  border-radius: 0;
+}
+
+.admin-shell .admin-status-strip > .btn-outline {
+  background: transparent;
+}
+
+.admin-shell .admin-status-strip > .btn-outline:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--admin-text);
 }
 
 /* Dropzone & Image Cards */

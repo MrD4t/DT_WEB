@@ -294,20 +294,7 @@ export const AdminLayout: React.FC = () => {
 
       {/* Footer User & Quick Links */}
       <div className={`shrink-0 space-y-2 border-t border-stone-200/80 ${compact ? 'p-2' : 'p-3'}`}>
-        {!compact && (
-          <div className="flex items-center gap-2.5 rounded-lg border border-stone-200/70 bg-stone-50 px-2.5 py-2">
-            <span
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-xs font-extrabold text-white"
-              aria-hidden="true"
-            >
-              {adminInitial}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-bold text-stone-900">{adminName}</div>
-              <div className="text-[11px] text-stone-500">Quản trị viên</div>
-            </div>
-          </div>
-        )}
+
 
         <Link
           to="/"
@@ -445,28 +432,8 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {pendingOrderCount > 0 && (
-              <Link
-                to="/admin/xac-nhan-don"
-                className="inline-flex h-11 md:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-bold leading-none text-amber-800 transition-colors hover:bg-amber-100"
-                title="Đơn hàng chờ xác nhận"
-              >
-                <span className="relative flex h-2 w-2" aria-hidden="true">
-                  <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-                </span>
-                <span className="tabular-nums">{pendingOrderCount}</span>
-                <span className="hidden sm:inline">chờ duyệt</span>
-              </Link>
-            )}
 
-            <Link
-              to="/"
-              className="hidden md:inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 text-xs font-semibold leading-none text-stone-700 transition-colors hover:border-brand-400 hover:text-brand-700"
-            >
-              <Store size={14} aria-hidden="true" />
-              <span>Cửa hàng</span>
-            </Link>
+
 
             {/* Account Dropdown Menu */}
             <div className="relative" ref={accountMenuRef}>

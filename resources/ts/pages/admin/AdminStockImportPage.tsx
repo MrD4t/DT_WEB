@@ -552,20 +552,40 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
         />
       </div>
 
-      {/* 3-Page Sub-Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 3-Page Sub-Navigation (Dropdown on mobile, Flush Segmented Bar on sm+) */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <select
+          aria-label="Chọn chức năng Quản lý kho"
+          value={mode}
+          onChange={(e) => {
+            const next = e.target.value as WarehouseMode;
+            if (next === 'overview') navigate('/admin/quan-ly-kho');
+            else if (next === 'adjust') navigate('/admin/quan-ly-kho/dieu-chinh');
+            else navigate('/admin/quan-ly-kho/nhap-kho');
+          }}
+          className="h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-800 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20 sm:hidden"
+        >
+          <option value="overview">Tồn kho ({variantCatalog.length})</option>
+          <option value="adjust">
+            Điều chỉnh tồn kho{dirtyDraftEntries.length > 0 ? ` (${dirtyDraftEntries.length})` : ''}
+          </option>
+          <option value="import">
+            Nhập kho{resolvedLines.length > 0 ? ` (${resolvedLines.length})` : ''}
+          </option>
+        </select>
+
         <nav
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold shadow-2xs"
+          className="hidden sm:inline-flex h-10 flex-wrap items-center overflow-hidden rounded-lg border border-stone-200 bg-stone-100/75 p-0 text-xs font-semibold"
           aria-label="Điều hướng Quản lý kho"
         >
           <NavLink
             to="/admin/quan-ly-kho"
             end
             className={({ isActive }) =>
-              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+              `inline-flex h-full shrink-0 items-center justify-center gap-1.5 px-4 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
+                  ? 'bg-brand-600 text-white'
+                  : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
               }`
             }
           >
@@ -575,10 +595,10 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
           <NavLink
             to="/admin/quan-ly-kho/dieu-chinh"
             className={({ isActive }) =>
-              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+              `inline-flex h-full shrink-0 items-center justify-center gap-1.5 px-4 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
+                  ? 'bg-brand-600 text-white'
+                  : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
               }`
             }
           >
@@ -590,10 +610,10 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
           <NavLink
             to="/admin/quan-ly-kho/nhap-kho"
             className={({ isActive }) =>
-              `inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
+              `inline-flex h-full shrink-0 items-center justify-center gap-1.5 px-4 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
                 isActive
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-transparent text-stone-600 hover:bg-stone-100/80 hover:text-stone-900'
+                  ? 'bg-brand-600 text-white'
+                  : 'text-stone-600 hover:bg-white/80 hover:text-stone-900'
               }`
             }
           >
@@ -957,7 +977,7 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
                           )}
                         </td>
                         <td className="text-center">
-                          <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                          <div className="inline-flex items-center overflow-hidden rounded-lg border border-stone-200 bg-white p-0">
                             <button
                               type="button"
                               className="grid h-8 w-8 place-items-center text-stone-600 hover:bg-stone-100"
@@ -1052,7 +1072,7 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5">
-                      <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                      <div className="inline-flex items-center overflow-hidden rounded-lg border border-stone-200 bg-white p-0">
                         <button
                           type="button"
                           className="grid h-8 w-8 place-items-center text-stone-600"
@@ -1266,7 +1286,7 @@ export const AdminStockImportPage: React.FC<{ mode?: WarehouseMode }> = ({ mode 
                           </strong>
                         </div>
 
-                        <div className="inline-flex items-center rounded-lg border border-stone-200 bg-white">
+                        <div className="inline-flex items-center overflow-hidden rounded-lg border border-stone-200 bg-white p-0">
                           <button
                             type="button"
                             className="grid h-8 w-8 place-items-center text-stone-600 hover:bg-stone-100"
