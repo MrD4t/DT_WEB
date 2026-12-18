@@ -112,11 +112,12 @@ class StoreApiTest extends TestCase
         $selection = ['ma_san_pham' => $box->ma_san_pham, 'ma_khuyen_mai' => $id];
         $this->action('promotion_toggle', $selection)->assertOk();
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 2);
+        $this->getJson('/api/store')->assertOk()->assertJsonPath('db.san_pham_khuyen_mai.0.ma_khuyen_mai', $id);
         $this->action('promotion_toggle', $selection)->assertOk();
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 0);
         $this->action('promotion_toggle', $selection)->assertOk();
         $this->putJson('/admin/khuyen-mai/'.$id, $promotion + ['quy_cach' => [$box->ma_quy_cach]])->assertOk();
-        $this->assertDatabaseMissing('san_pham_khuyen_mai', $selection);
+        $this->getJson('/api/store')->assertOk()->assertJsonCount(0, 'db.san_pham_khuyen_mai');
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 1);
         $this->assertDatabaseHas('quy_cach_khuyen_mai', ['ma_khuyen_mai' => $id, 'ma_quy_cach' => $box->ma_quy_cach]);
     }

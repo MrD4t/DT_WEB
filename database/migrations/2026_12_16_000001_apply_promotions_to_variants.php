@@ -17,26 +17,10 @@ return new class extends Migration
             });
         }
 
-        if (Schema::hasTable('san_pham_khuyen_mai')) {
-            $legacyAssignments = DB::table('san_pham_khuyen_mai as spkm')
-                ->join('quy_cach as qc', 'qc.ma_san_pham', '=', 'spkm.ma_san_pham')
-                ->leftJoin('quy_cach_khuyen_mai as qckm', function ($join) {
-                    $join->on('qckm.ma_quy_cach', '=', 'qc.ma_quy_cach')
-                        ->on('qckm.ma_khuyen_mai', '=', 'spkm.ma_khuyen_mai');
-                })
-                ->whereNull('qckm.ma_quy_cach')
-                ->select('qc.ma_quy_cach', 'spkm.ma_khuyen_mai');
-
-            DB::table('quy_cach_khuyen_mai')->insertUsing(['ma_quy_cach', 'ma_khuyen_mai'], $legacyAssignments);
-        }
     }
 
     public function down(): void
     {
-        if (Schema::hasTable('quy_cach_khuyen_mai') && DB::table('quy_cach_khuyen_mai')->exists()) {
-            throw new RuntimeException('Cần sao lưu và chuyển dữ liệu khuyến mãi trước khi hoàn tác.');
-        }
-
-        Schema::dropIfExists('quy_cach_khuyen_mai');
+        // The base schema owns this table. Never discard existing SKU assignments.
     }
 };
