@@ -82,7 +82,7 @@ export const ORDER_STATUS_META: Record<
   da_huy: { label: 'Đã hủy', bg: '#fee2e2', color: '#991b1b' },
 };
 
-export const DEFAULT_PRODUCT_IMAGE = '/images/products/dtnest-duong-phen-hop.webp';
+export const DEFAULT_PRODUCT_IMAGE = '/images/products/dt-ydp70hq/dtnest-duong-phen-hop.webp';
 
 export function resolveAssetUrl(path: string): string {
   if (!path) return '';
