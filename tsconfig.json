@@ -16,5 +16,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["resources/ts"],
+  "include": ["resources/ts"]
 }
