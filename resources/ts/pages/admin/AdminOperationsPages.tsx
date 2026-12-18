@@ -780,7 +780,6 @@ export const AdminOrdersPage: React.FC = () => {
           </thead>
           <tbody>
             {filtered.map((o) => {
-              const meta = ORDER_STATUS_META[o.trang_thai];
               return (
                 <tr
                   key={o.ma_don_hang}
@@ -831,7 +830,6 @@ export const AdminOrdersPage: React.FC = () => {
         </div>
 
         {filtered.map((o) => {
-          const meta = ORDER_STATUS_META[o.trang_thai];
           const isSelected = selectedIds.includes(o.ma_don_hang);
           return (
             <div
@@ -917,7 +915,6 @@ export const AdminOrderDetailPage: React.FC = () => {
   }
 
   const items = getOrderItems(db, order.ma_don_hang);
-  const meta = ORDER_STATUS_META[order.trang_thai];
 
   return (
     <div className="admin-page">
@@ -1604,50 +1601,44 @@ export const AdminCustomerDetailPage: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {orders.map((o) => {
-                        const meta = ORDER_STATUS_META[o.trang_thai];
-                        return (
-                          <tr
-                            key={o.ma_don_hang}
-                            className="admin-clickable-row"
-                            onClick={() => navigate(`/admin/don-hang/${o.ma_don_hang}`)}
-                          >
-                            <td><strong>{o.ma_tra_cuu}</strong></td>
-                            <td style={{ whiteSpace: 'nowrap', fontSize: '0.84rem' }}>{formatDateTime(o.ngay_dat)}</td>
-                            <td style={{ textAlign: 'center' }}>
-                              <AdminOrderStatusBadge status={o.trang_thai} />
-                            </td>
-                            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                              <strong>{formatVND(getOrderTotal(db, o))}</strong>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {orders.map((o) => (
+                        <tr
+                          key={o.ma_don_hang}
+                          className="admin-clickable-row"
+                          onClick={() => navigate(`/admin/don-hang/${o.ma_don_hang}`)}
+                        >
+                          <td><strong>{o.ma_tra_cuu}</strong></td>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.84rem' }}>{formatDateTime(o.ngay_dat)}</td>
+                          <td style={{ textAlign: 'center' }}>
+                            <AdminOrderStatusBadge status={o.trang_thai} />
+                          </td>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <strong>{formatVND(getOrderTotal(db, o))}</strong>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>
 
                 <div className="admin-mobile-cards">
-                  {orders.map((o) => {
-                    const meta = ORDER_STATUS_META[o.trang_thai];
-                    return (
-                      <div
-                        key={o.ma_don_hang}
-                        className="card admin-clickable-row"
-                        onClick={() => navigate(`/admin/don-hang/${o.ma_don_hang}`)}
-                        style={{ padding: 12, display: 'grid', gap: 6, fontSize: '0.84rem' }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <strong>{o.ma_tra_cuu}</strong>
-                          <AdminOrderStatusBadge status={o.trang_thai} />
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
-                          <span>{formatDateTime(o.ngay_dat)}</span>
-                          <strong style={{ color: 'var(--brand-primary)' }}>{formatVND(getOrderTotal(db, o))}</strong>
-                        </div>
+                  {orders.map((o) => (
+                    <div
+                      key={o.ma_don_hang}
+                      className="card admin-clickable-row"
+                      onClick={() => navigate(`/admin/don-hang/${o.ma_don_hang}`)}
+                      style={{ padding: 12, display: 'grid', gap: 6, fontSize: '0.84rem' }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong>{o.ma_tra_cuu}</strong>
+                        <AdminOrderStatusBadge status={o.trang_thai} />
                       </div>
-                    );
-                  })}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
+                        <span>{formatDateTime(o.ngay_dat)}</span>
+                        <strong style={{ color: 'var(--brand-primary)' }}>{formatVND(getOrderTotal(db, o))}</strong>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </>
             )}

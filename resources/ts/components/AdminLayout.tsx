@@ -294,8 +294,6 @@ export const AdminLayout: React.FC = () => {
 
       {/* Footer User & Quick Links */}
       <div className={`shrink-0 space-y-2 border-t border-stone-200/80 ${compact ? 'p-2' : 'p-3'}`}>
-
-
         <Link
           to="/"
           aria-label="Xem cửa hàng"
@@ -432,9 +430,6 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-
-
-
             {/* Account Dropdown Menu */}
             <div className="relative" ref={accountMenuRef}>
               <button

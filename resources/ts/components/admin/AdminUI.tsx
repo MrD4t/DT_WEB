@@ -1,6 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, CheckCircle2, Info } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Info } from 'lucide-react';
 import type { TrangThaiDonHang } from '../../types';
 import { ORDER_STATUS_META } from '../../utils/format';
 
@@ -15,7 +14,7 @@ const TONE_CLASSES: Record<BadgeTone, { bg: string; text: string; dot: string }>
   violet: { bg: 'bg-violet-50', text: 'text-violet-700', dot: 'bg-violet-500' },
 };
 
-export const ORDER_STATUS_TONES: Record<TrangThaiDonHang, BadgeTone> = {
+const ORDER_STATUS_TONES: Record<TrangThaiDonHang, BadgeTone> = {
   cho_xac_nhan: 'warning',
   da_xac_nhan: 'info',
   dang_giao: 'violet',
@@ -42,33 +41,6 @@ export const AdminStatusBadge: React.FC<{
 
 export const AdminOrderStatusBadge: React.FC<{ status: TrangThaiDonHang }> = ({ status }) => (
   <AdminStatusBadge label={ORDER_STATUS_META[status].label} tone={ORDER_STATUS_TONES[status]} />
-);
-
-export const AdminPageHeader: React.FC<{
-  title: React.ReactNode;
-  subtitle?: React.ReactNode;
-  backTo?: string;
-  backLabel?: string;
-  actions?: React.ReactNode;
-}> = ({ title, subtitle, backTo, backLabel = 'Quay lại', actions }) => (
-  <div className="flex flex-col gap-3 rounded-xl border border-stone-200/90 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-    <div className="flex min-w-0 items-start gap-3">
-      {backTo && (
-        <Link
-          to={backTo}
-          className="inline-flex h-10 sm:h-9 min-w-[40px] sm:min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-stone-50 px-3 text-xs font-semibold leading-none text-stone-700 transition-colors hover:border-brand-400 hover:bg-white hover:text-brand-700"
-        >
-          <ArrowLeft size={14} className="shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">{backLabel}</span>
-        </Link>
-      )}
-      <div className="min-w-0">
-        <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-xs sm:text-sm text-stone-500">{subtitle}</p>}
-      </div>
-    </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-  </div>
 );
 
 export const AdminStatCard: React.FC<{
@@ -150,22 +122,6 @@ export const AdminAlert: React.FC<{
     </div>
   );
 };
-
-export const AdminEmptyState: React.FC<{
-  icon: React.ReactNode;
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-}> = ({ icon, title, description, action }) => (
-  <div className="flex flex-col items-center justify-center rounded-xl border border-stone-200/90 bg-white px-6 py-12 text-center">
-    <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-stone-100 text-stone-400">
-      {icon}
-    </div>
-    <h3 className="mt-3.5 text-sm sm:text-base font-bold text-stone-900">{title}</h3>
-    {description && <p className="mt-1 max-w-md text-xs sm:text-sm text-stone-500">{description}</p>}
-    {action && <div className="mt-4">{action}</div>}
-  </div>
-);
 
 export type SortDirection = 'asc' | 'desc';
 
