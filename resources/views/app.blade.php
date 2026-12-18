@@ -14,7 +14,7 @@
         rel="stylesheet"
     />
     @viteReactRefresh
-    @vite(['resources/js/main.tsx'])
+    @vite(['resources/ts/main.tsx'])
 </head>
 
 <body>
