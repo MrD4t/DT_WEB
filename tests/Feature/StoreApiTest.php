@@ -93,11 +93,50 @@ class StoreApiTest extends TestCase
         foreach ([5, 10] as $discount) {
             $id = DB::table('khuyen_mai')->insertGetId(['ten_khuyen_mai' => 'Thử '.$discount, 'phan_tram_giam' => $discount,
                 'ngay_bat_dau' => now()->subDay()->format('Y-m-d'), 'ngay_ket_thuc' => now()->addDay()->format('Y-m-d')], 'ma_khuyen_mai');
-            DB::table('san_pham_khuyen_mai')->insert(['ma_san_pham' => 1, 'ma_khuyen_mai' => $id]);
+            DB::table('quy_cach_khuyen_mai')->insert(['ma_quy_cach' => 1, 'ma_khuyen_mai' => $id]);
         }
         $order = $this->checkout(['cart' => [['ma_quy_cach' => 1, 'so_luong' => 20]]])->assertOk();
         $this->assertDatabaseHas('chi_tiet_don_hang', ['ma_don_hang' => $order->json('order.ma_don_hang'), 'don_gia_luc_dat' => 33300]);
         $this->assertDatabaseHas('don_hang', ['ma_don_hang' => $order->json('order.ma_don_hang'), 'phi_giao_hang' => 0]);
+    }
+
+    public function test_variant_promotion_matches_store_and_checkout_without_discounting_the_jar(): void
+    {
+        $this->login();
+        $box = DB::table('quy_cach')->where('sku', 'DT-YDP70HQ')->first();
+        $jar = DB::table('quy_cach')->where('sku', 'DT-YDP70')->first();
+        $today = today('Asia/Ho_Chi_Minh');
+        $id = DB::table('khuyen_mai')->insertGetId([
+            'ten_khuyen_mai' => 'Box', 'phan_tram_giam' => 20,
+            'ngay_bat_dau' => $today->toDateString(), 'ngay_ket_thuc' => $today->toDateString(),
+        ], 'ma_khuyen_mai');
+        $selection = ['ma_san_pham' => $box->ma_san_pham, 'ma_khuyen_mai' => $id];
+        $this->action('promotion_toggle', $selection)->assertOk();
+        $this->assertDatabaseCount('quy_cach_khuyen_mai', 2);
+        $this->action('promotion_toggle', $selection)->assertOk();
+        $this->assertDatabaseCount('quy_cach_khuyen_mai', 0);
+        DB::table('quy_cach_khuyen_mai')->insert(['ma_quy_cach' => $box->ma_quy_cach, 'ma_khuyen_mai' => $id]);
+        $this->action('logout_admin')->assertOk();
+        $snapshot = $this->getJson('/api/store')->assertOk()->assertJsonCount(0, 'db.san_pham_khuyen_mai')
+            ->assertJsonCount(1, 'db.quy_cach_khuyen_mai');
+        $store = collect($snapshot->json('db.quy_cach'))->keyBy('sku');
+        $this->assertSame(20, $store['DT-YDP70HQ']['phan_tram_giam']);
+        $this->assertSame(0, $store['DT-YDP70']['phan_tram_giam']);
+        $order = $this->checkout(['cart' => [
+            ['ma_quy_cach' => $box->ma_quy_cach, 'so_luong' => 1],
+            ['ma_quy_cach' => $jar->ma_quy_cach, 'so_luong' => 1],
+        ]])->assertOk()->json('order');
+        foreach (['DT-YDP70HQ' => 232000, 'DT-YDP70' => 45000] as $sku => $price) {
+            $this->assertSame($price, $store[$sku]['gia_sau_giam']);
+            $this->assertDatabaseHas('chi_tiet_don_hang', [
+                'ma_don_hang' => $order['ma_don_hang'], 'ma_quy_cach' => $store[$sku]['ma_quy_cach'],
+                'don_gia_luc_dat' => $price,
+            ]);
+        }
+        $this->login();
+        $this->action('promotion_delete', ['id' => $id])->assertOk();
+        $this->assertDatabaseMissing('quy_cach_khuyen_mai', ['ma_khuyen_mai' => $id]);
+        $this->assertDatabaseHas('chi_tiet_don_hang', ['ma_don_hang' => $order['ma_don_hang'], 'don_gia_luc_dat' => 232000]);
     }
 
     public function test_confirm_retry_and_return_update_stock_exactly_once(): void

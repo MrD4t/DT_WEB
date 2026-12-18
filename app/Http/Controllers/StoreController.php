@@ -254,7 +254,7 @@ class StoreController extends Controller
     private function removePromotion(int $id): array
     {
         return DB::transaction(function () use ($id) {
-            DB::table('san_pham_khuyen_mai')->where('ma_khuyen_mai', $id)->delete();
+            DB::table('quy_cach_khuyen_mai')->where('ma_khuyen_mai', $id)->delete();
 
             return $this->remove('khuyen_mai', 'ma_khuyen_mai', $id);
         });
@@ -265,8 +265,13 @@ class StoreController extends Controller
         $data = $r->validate(['ma_san_pham' => 'required|integer|exists:san_pham,ma_san_pham',
             'ma_khuyen_mai' => 'required|integer|exists:khuyen_mai,ma_khuyen_mai']);
         DB::transaction(function () use ($data) {
-            $q = DB::table('san_pham_khuyen_mai')->where($data);
-            $q->exists() ? $q->delete() : DB::table('san_pham_khuyen_mai')->insert($data);
+            $product = $data['ma_san_pham'];
+            DB::table('san_pham')->where('ma_san_pham', $product)->lockForUpdate()->firstOrFail();
+            $promotions = StoreCatalog::commonPromotions()->where('qc.ma_san_pham', $product)->pluck('ma_khuyen_mai');
+            $id = $data['ma_khuyen_mai'];
+            $this->catalog->syncProductPromotions($product, $promotions->contains($id)
+                ? $promotions->diff([$id])->all()
+                : $promotions->push($id)->all());
         });
 
         return [];

@@ -64,7 +64,7 @@ class CompleteSeederTest extends TestCase
         $this->assertDatabaseCount('danh_gia_san_pham', 10);
         $this->assertDatabaseCount('banner', 3);
         $this->assertDatabaseCount('khuyen_mai', 3);
-        $this->assertDatabaseCount('san_pham_khuyen_mai', 3);
+        $this->assertDatabaseCount('quy_cach_khuyen_mai', 3);
         $this->assertDatabaseCount('quan_tri_vien', 2);
         $this->assertDatabaseCount('xac_thuc_otp', 0);
         $this->assertTrue(Hash::check('DemoLocal!2026', DB::table('quan_tri_vien')->where('ten_dang_nhap', 'demo_nhanvien')->value('mat_khau_bam')));
