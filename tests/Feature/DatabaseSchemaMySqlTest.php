@@ -30,7 +30,9 @@ class DatabaseSchemaMySqlTest extends TestCase
 
     public function test_migration_creates_catalogue_with_independent_variants_and_photos(): void
     {
-        $this->assertCount(16, Schema::getTableListing(DB::getDatabaseName(), false));
+        $this->assertFalse(Schema::hasTable('san_pham_khuyen_mai'));
+        $this->assertTrue(Schema::hasTable('quy_cach_khuyen_mai'));
+        $this->assertCount(15, Schema::getTableListing(DB::getDatabaseName(), false));
         $this->assertDatabaseCount('danh_muc', 2);
         $this->assertDatabaseCount('san_pham', 9);
         $this->assertDatabaseCount('quy_cach', 12);
@@ -117,11 +119,38 @@ class DatabaseSchemaMySqlTest extends TestCase
         $this->rejects(fn () => DB::table('chi_tiet_don_hang')->insert(array_replace($line, ['ma_quy_cach' => 999999])));
     }
 
+    public function test_upgrade_copies_legacy_promotions_to_existing_variants_once(): void
+    {
+        DB::statement('CREATE TABLE san_pham_khuyen_mai (ma_san_pham BIGINT UNSIGNED, ma_khuyen_mai BIGINT UNSIGNED, PRIMARY KEY (ma_san_pham, ma_khuyen_mai))');
+        $category = DB::table('danh_muc')->insertGetId(['ten_danh_muc' => 'Test nâng cấp']);
+        $product = DB::table('san_pham')->insertGetId([
+            'slug' => 'yen', 'ten_san_pham' => 'Test nâng cấp', 'ma_danh_muc' => $category,
+        ]);
+        DB::table('quy_cach')->insert([
+            ['ma_san_pham' => $product, 'sku' => 'YEN-HU', 'ten_quy_cach' => 'Hũ', 'gia_ban' => 50000],
+            ['ma_san_pham' => $product, 'sku' => 'YEN-HOP', 'ten_quy_cach' => 'Hộp', 'gia_ban' => 100000],
+        ]);
+        $promotion = DB::table('khuyen_mai')->insertGetId([
+            'ten_khuyen_mai' => 'Giảm giá cũ', 'phan_tram_giam' => 20,
+            'ngay_bat_dau' => '2026-12-16', 'ngay_ket_thuc' => '2026-12-31',
+        ]);
+        DB::table('san_pham_khuyen_mai')->insert(['ma_san_pham' => $product, 'ma_khuyen_mai' => $promotion]);
+
+        $migration = require database_path('migrations/2026_12_18_000001_retire_product_promotions.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertFalse(Schema::hasTable('san_pham_khuyen_mai'));
+        $this->assertSame(
+            ['YEN-HOP', 'YEN-HU'],
+            DB::table('quy_cach_khuyen_mai')->join('quy_cach', 'quy_cach.ma_quy_cach', '=', 'quy_cach_khuyen_mai.ma_quy_cach')
+                ->where('ma_khuyen_mai', $promotion)->orderBy('sku')->pluck('sku')->all()
+        );
+    }
+
     public function test_rollback_and_existing_schema_guard_preserve_old_data(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1, '--force' => true])->assertSuccessful();
-        $this->assertFalse(Schema::hasTable('quy_cach_khuyen_mai'));
-        $this->artisan('migrate:rollback', ['--step' => 1, '--force' => true])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => 3, '--force' => true])->assertSuccessful();
         $this->assertSame(['migrations'], Schema::getTableListing(DB::getDatabaseName(), false));
         Schema::create('anh_san_pham', fn ($table) => $table->string('marker'));
         DB::table('anh_san_pham')->insert(['marker' => 'giu-nguyen']);

@@ -113,33 +113,6 @@ class CatalogAdminTest extends TestCase
         $this->assertSame($remote, $file->url);
     }
 
-    public function test_upgrade_copies_legacy_promotions_to_existing_variants_once(): void
-    {
-        $category = DB::table('danh_muc')->insertGetId(['ten_danh_muc' => 'Yến']);
-        $product = DB::table('san_pham')->insertGetId([
-            'slug' => 'yen', 'ten_san_pham' => 'Yến', 'ma_danh_muc' => $category,
-        ]);
-        DB::table('quy_cach')->insert([
-            ['ma_san_pham' => $product, 'sku' => 'YEN-HU', 'ten_quy_cach' => 'Hũ', 'gia_ban' => 50000],
-            ['ma_san_pham' => $product, 'sku' => 'YEN-HOP', 'ten_quy_cach' => 'Hộp', 'gia_ban' => 100000],
-        ]);
-        $promotion = DB::table('khuyen_mai')->insertGetId([
-            'ten_khuyen_mai' => 'Giảm giá cũ', 'phan_tram_giam' => 20,
-            'ngay_bat_dau' => '2026-12-16', 'ngay_ket_thuc' => '2026-12-31',
-        ]);
-        DB::table('san_pham_khuyen_mai')->insert(['ma_san_pham' => $product, 'ma_khuyen_mai' => $promotion]);
-
-        $migration = require database_path('migrations/2026_12_16_000001_apply_promotions_to_variants.php');
-        $migration->up();
-        $migration->up();
-
-        $this->assertSame(
-            ['YEN-HOP', 'YEN-HU'],
-            DB::table('quy_cach_khuyen_mai')->join('quy_cach', 'quy_cach.ma_quy_cach', '=', 'quy_cach_khuyen_mai.ma_quy_cach')
-                ->where('ma_khuyen_mai', $promotion)->orderBy('sku')->pluck('sku')->all()
-        );
-    }
-
     public function test_variant_images_enforce_the_total_upload_size_before_writing_files(): void
     {
         $this->loginAdmin();
