@@ -12,22 +12,39 @@ return new class extends Migration
             return;
         }
 
-        $legacy = DB::table('san_pham_khuyen_mai as old')
-            ->leftJoin('quy_cach as qc', 'qc.ma_san_pham', '=', 'old.ma_san_pham');
-        if ((clone $legacy)->whereNull('qc.ma_quy_cach')->exists()) {
-            throw new RuntimeException('Cần tạo quy cách cho sản phẩm đang có khuyến mãi trước khi nâng cấp.');
+        if (! Schema::hasTable('quy_cach_khuyen_mai')) {
+            throw new RuntimeException('Thiếu bảng quy_cach_khuyen_mai. Kiểm tra migration chuyển khuyến mãi ngày 16/12 trước khi tiếp tục.');
         }
 
-        $missing = $legacy->leftJoin('quy_cach_khuyen_mai as current_link', function ($join) {
-            $join->on('current_link.ma_quy_cach', '=', 'qc.ma_quy_cach')
-                ->on('current_link.ma_khuyen_mai', '=', 'old.ma_khuyen_mai');
-        })->whereNull('current_link.ma_quy_cach')
-            ->select('qc.ma_quy_cach', 'old.ma_khuyen_mai');
+        // Mỗi cặp sản phẩm và khuyến mãi có phạm vi SKU riêng. Giữ nguyên mọi
+        // lựa chọn hiện có, kể cả khi chỉ một SKU được giảm giá.
+        $unresolved = DB::table('san_pham_khuyen_mai as old')
+            ->leftJoin('quy_cach as qc', 'qc.ma_san_pham', '=', 'old.ma_san_pham')
+            ->leftJoin('quy_cach_khuyen_mai as link', function ($join) {
+                $join->on('link.ma_quy_cach', '=', 'qc.ma_quy_cach')
+                    ->on('link.ma_khuyen_mai', '=', 'old.ma_khuyen_mai');
+            })
+            ->select('old.ma_san_pham', 'old.ma_khuyen_mai')
+            ->groupBy('old.ma_san_pham', 'old.ma_khuyen_mai')
+            ->havingRaw('COUNT(link.ma_quy_cach) = 0')
+            ->first();
 
-        DB::table('quy_cach_khuyen_mai')->insertUsing(['ma_quy_cach', 'ma_khuyen_mai'], $missing);
-        if ($missing->exists()) {
-            throw new RuntimeException('Chưa chuyển đủ liên kết khuyến mãi.');
+        if ($unresolved) {
+            $pair = "ma_san_pham={$unresolved->ma_san_pham}, ma_khuyen_mai={$unresolved->ma_khuyen_mai}";
+            $skus = DB::table('quy_cach')->where('ma_san_pham', $unresolved->ma_san_pham)
+                ->orderBy('sku')->pluck('sku');
+
+            if ($skus->isEmpty()) {
+                throw new RuntimeException("Cần tạo quy cách cho {$pair} trước khi nâng cấp.");
+            }
+
+            // Không phân biệt được chưa chuyển với đã chủ động gỡ toàn bộ.
+            throw new RuntimeException(
+                "Cần đối chiếu {$pair} (SKU hiện có: {$skus->implode(', ')}). "
+                .'Chọn lại các SKU được giảm hoặc xác nhận đã gỡ và xóa đúng liên kết cũ của cặp này, rồi chạy lại migration.'
+            );
         }
+
         Schema::drop('san_pham_khuyen_mai');
     }
 
