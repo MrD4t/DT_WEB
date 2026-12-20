@@ -783,7 +783,7 @@ export const AdminProductFormPage: React.FC = () => {
     setError('');
     const normalizedVariants = variants.map((v, idx) => ({
       ...v,
-      thu_tu: Number(v.thu_tu) || idx + 1,
+      thu_tu: Number.isFinite(Number(v.thu_tu)) ? Number(v.thu_tu) : idx + 1,
       gia_ban: Number(v.gia_ban),
       so_luong_ton: Number(v.so_luong_ton),
     }));
@@ -1016,15 +1016,38 @@ export const AdminProductFormPage: React.FC = () => {
                       />
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Số lượng tồn *</label>
+                      <label className="form-label">
+                        {v.ma_quy_cach ? 'Số lượng tồn (khóa)' : 'Số lượng tồn ban đầu *'}
+                      </label>
                       <input
                         type="number"
                         min={0}
-                        required
+                        required={!v.ma_quy_cach}
+                        disabled={Boolean(v.ma_quy_cach)}
                         className="form-input"
+                        title={
+                          v.ma_quy_cach
+                            ? 'Tồn kho của SKU đã tồn tại chỉ được điều chỉnh tại Quản lý kho.'
+                            : undefined
+                        }
                         value={v.so_luong_ton}
-                        onChange={(e) => updateVariant(vIdx, { so_luong_ton: Number(e.target.value) })}
+                        onChange={(e) => {
+                          if (v.ma_quy_cach) return;
+                          updateVariant(vIdx, { so_luong_ton: Number(e.target.value) });
+                        }}
                       />
+                      {v.ma_quy_cach && (
+                        <p style={{ margin: '4px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          Chỉ điều chỉnh tại{' '}
+                          <Link
+                            to={`/admin/quan-ly-kho/dieu-chinh?q=${encodeURIComponent(v.sku)}`}
+                            className="text-brand-700 underline"
+                          >
+                            Quản lý kho
+                          </Link>
+                          .
+                        </p>
+                      )}
                     </div>
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label">Thứ tự</label>

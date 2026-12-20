@@ -57,18 +57,16 @@ Composer cài thư viện theo `composer.lock` và tạo thư mục `vendor`.
 
 ## 3. Tạo cấu hình môi trường
 
-Trong lần cài đầu tiên:
+**Chỉ chạy hai lệnh sau khi cài lần đầu và chưa có file `.env`.** Mở PowerShell tại thư mục có file `artisan`.
 
 ```powershell
-if (-not (Test-Path .env)) {
-    Copy-Item .env.example .env
-    php artisan key:generate
-}
+Copy-Item .env.example .env
+php artisan key:generate
 ```
 
-Nếu đã có `.env`, giữ cấu hình đang dùng; không chép đè hoặc tạo lại `APP_KEY` mỗi lần cập nhật code.
+Nếu đã có `.env`, giữ nguyên file và `APP_KEY` hiện tại. Nếu `APP_KEY` còn trống, chỉ chạy `php artisan key:generate`. Khi cập nhật code, bỏ qua bước tạo file và tạo khóa.
 
-Mở `.env` và đặt:
+Mở `.env` và kiểm tra các giá trị sau.
 
 ```dotenv
 APP_NAME="DT Group"
@@ -122,7 +120,13 @@ Lệnh ở trên đã nạp đủ dữ liệu thử. Chỉ chạy `php artisan m
 npm.cmd ci
 ```
 
-Nếu npm 12 chặn gói `xlsx` từ `cdn.sheetjs.com` đã khai báo trong `package.json`, dùng `npm.cmd ci --allow-remote=root` cho lần cài này. Giữ `package-lock.json` để các máy dùng cùng phiên bản.
+Nếu npm 12 báo lỗi `EALLOWREMOTE` khi cài gói `xlsx` từ `cdn.sheetjs.com` (đã khai báo trong `package.json`), chạy lệnh dự phòng:
+
+```powershell
+npm.cmd ci --allow-remote=root
+```
+
+Giữ `package-lock.json` để các máy dùng cùng phiên bản.
 
 ## 6. Chạy dự án
 
@@ -179,6 +183,7 @@ Kiểm tra tên database và sao lưu trước khi áp dụng migration mới. K
 | MySQL báo `Connection refused` | Kiểm tra dịch vụ MySQL đã chạy và `DB_HOST`, `DB_PORT` đúng. |
 | MySQL báo `Access denied` hoặc `Unknown database` | Kiểm tra tài khoản/mật khẩu và tên database trong `.env`. |
 | Không tìm thấy Vite manifest, thiếu CSS hoặc vẫn thấy trang cũ | Kiểm tra nhánh bằng `git branch --show-current`, chạy `npm.cmd ci`, rồi `npm.cmd run dev` hoặc `npm.cmd run build`. |
+| npm 12 báo `EALLOWREMOTE` khi cài `xlsx` | Chạy `npm.cmd ci --allow-remote=root` để cài gói từ `cdn.sheetjs.com` đã khai báo trong `package.json`. |
 | PowerShell chặn `npm.ps1` | Dùng `npm.cmd` như các lệnh trong hướng dẫn này. |
 | Vite báo phiên bản Node.js không phù hợp | Cài Node.js LTS đáp ứng yêu cầu, mở terminal mới rồi kiểm tra `node -v`. |
 
