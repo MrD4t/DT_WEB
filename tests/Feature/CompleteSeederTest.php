@@ -33,7 +33,7 @@ class CompleteSeederTest extends TestCase
         $this->assertDatabaseCount('quan_tri_vien', 0);
         $this->assertDatabaseCount('quy_cach', 35);
         $this->assertDatabaseCount('anh_quy_cach', 149);
-        $images = collect($this->getJson('/san-pham')->assertOk()->json('data'))
+        $images = collect($this->getJson('/api/san-pham')->assertOk()->json('data'))
             ->pluck('quy_cachs')->flatten(1)->pluck('anhs')->flatten(1);
         $this->assertCount(149, $images);
         foreach ($images as $image) {

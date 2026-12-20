@@ -1,6 +1,6 @@
 # DT WEB — Website bán hàng DT Group
 
-Dự án của Nhóm 1A sử dụng Laravel 12, PHP, Blade, HTML/CSS/JavaScript, Vite và Tailwind CSS.
+Nhóm 1A dùng Laravel 12 và MySQL/MariaDB cho API, React 19, TypeScript, Vite và Tailwind CSS cho giao diện. Laravel phục vụ cả website và API trên cùng địa chỉ.
 
 ## Yêu cầu
 
@@ -36,7 +36,14 @@ git clone https://github.com/VOVANNAM2812/DT_WEB.git
 cd DT_WEB
 ```
 
-Nếu đã clone, chỉ cần mở PowerShell trong `DT_WEB`. Không chạy lại `composer create-project` trong repo.
+Nếu đã clone, mở PowerShell trong `DT_WEB`. Nếu giao diện chưa có trên `main`, thực hiện bước sau khi nhóm đã đẩy nhánh tích hợp lên GitHub. Hãy lưu thay đổi của bạn trước khi chuyển nhánh.
+
+```powershell
+git fetch origin
+git switch feat/connect-api
+```
+
+Khi nhánh đã có trên máy và theo dõi đúng nhánh từ GitHub, dùng `git pull --ff-only` để cập nhật. Sau khi nhóm gộp giao diện vào `main`, dùng trực tiếp `main`.
 
 ## 2. Cài thư viện PHP
 
@@ -53,8 +60,10 @@ Composer cài thư viện theo `composer.lock` và tạo thư mục `vendor`.
 Trong lần cài đầu tiên:
 
 ```powershell
-Copy-Item .env.example .env
-php artisan key:generate
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+    php artisan key:generate
+}
 ```
 
 Nếu đã có `.env`, giữ cấu hình đang dùng; không chép đè hoặc tạo lại `APP_KEY` mỗi lần cập nhật code.
@@ -73,89 +82,91 @@ Không đưa `.env`, mật khẩu hoặc khóa dịch vụ lên Git. Mỗi thàn
 ## 4. Tạo database và nhập dữ liệu mẫu
 
 1. Bật **MySQL** trong XAMPP. Nếu dùng phpMyAdmin, bật thêm **Apache** và mở [phpMyAdmin](http://localhost/phpmyadmin).
-2. Tạo database phát triển **trống**, ví dụ `dt_web_quy_cach_dev`, dùng bảng mã `utf8mb4`. Nếu còn database 12 bảng cũ, giữ nguyên và tạo database mới cho nhánh này.
+2. Tạo database phát triển **trống**, ví dụ `dt_web_connect_api`, dùng bảng mã `utf8mb4`. Giữ riêng database cũ để đối chiếu.
 3. Cấu hình các dòng tương ứng trong `.env`:
 
 ```dotenv
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=dt_web_quy_cach_dev
+DB_DATABASE=dt_web_connect_api
 DB_USERNAME=root
 DB_PASSWORD=
 
 SESSION_DRIVER=file
 CACHE_STORE=file
 QUEUE_CONNECTION=sync
+OTP_URL=
 ```
 
 `DB_PASSWORD` chỉ để trống nếu tài khoản MySQL cục bộ chưa đặt mật khẩu. Điền cổng, tài khoản và mật khẩu đúng theo máy của bạn.
 
 ```powershell
 php artisan config:clear
-php artisan migrate --seed
+php artisan migrate --seed --seeder=CuaHangDemoSeeder
 ```
 
-Kết quả trên database mới: **14 bảng nghiệp vụ**, thêm bảng kỹ thuật `migrations` của Laravel; có **2 danh mục, 9 sản phẩm, 12 quy cách/SKU và 15 ảnh thật** để làm giao diện. Giá/tồn thuộc `quy_cach`, ảnh thuộc `anh_quy_cach`; mỗi sản phẩm có thể có nhiều lựa chọn quy cách. Tồn kho là số giả lập; giá theo bảng giá tháng 10/2026 của nhóm.
+Trên database mới, kết quả gồm **14 bảng nghiệp vụ** và bảng `migrations`, 2 danh mục, 14 sản phẩm, 35 SKU, 149 ảnh, 3 khuyến mãi và 21 đơn thử. Trang khách hiển thị 34 SKU do có một sản phẩm ẩn. Giá và tồn kho thuộc `quy_cach`, ảnh thuộc `anh_quy_cach`. Tồn kho là số giả lập.
 
 Schema dùng MySQL/MariaDB, không dùng SQLite cho migration nghiệp vụ. Migration mặc định Laravel được lưu tham khảo trong `database/reference/laravel-defaults`, không tự tạo thêm bảng users/cache/jobs. Không cần bật Apache nếu chỉ chạy website bằng `php artisan serve` và quản lý MySQL bằng công cụ khác.
 
 Nếu đã import SQL hoặc có dữ liệu, không chạy chồng migration tạo bảng. Xem [hướng dẫn database và dữ liệu mẫu](database/README.md) để chọn cách cài phù hợp. Seeder có thể chạy lại, bỏ qua SKU đã có và không đặt lại giá/tồn kho đã sửa.
 
-### Nạp danh mục đầy đủ hoặc thử toàn bộ chức năng
+### Chọn bộ dữ liệu
 
-Sau khi tạo bảng, chạy `php artisan db:seed --class=DanhMucDayDuSeeder` để nạp 35 SKU và 149 ảnh. Để có cả danh mục, banner, khuyến mãi, khách hàng, đánh giá, tài khoản quản trị và 21 đơn thử, dùng `php artisan db:seed --class=CuaHangDemoSeeder`. Xem [nguồn giá, cách nâng cấp và tài khoản thử](database/SEED_DAY_DU.md).
+Lệnh ở trên đã nạp đủ dữ liệu thử. Chỉ chạy `php artisan migrate --seed` sẽ nạp bộ nhỏ. Nếu đã có đủ bảng và muốn bổ sung bộ demo trên máy cá nhân, sao lưu trước rồi chạy `php artisan db:seed --class=CuaHangDemoSeeder`. Xem [nguồn giá, cách nâng cấp và tài khoản thử](database/SEED_DAY_DU.md).
 
 ## 5. Cài thư viện giao diện
 
 ```powershell
-npm.cmd install
+npm.cmd ci
 ```
 
-Lưu `package-lock.json` lên Git sau khi cài để các thành viên thống nhất phiên bản thư viện. Khi repo có file khóa này, có thể dùng `npm.cmd ci` để cài đúng các phiên bản đã khóa.
+Nếu npm 12 chặn gói `xlsx` từ `cdn.sheetjs.com` đã khai báo trong `package.json`, dùng `npm.cmd ci --allow-remote=root` cho lần cài này. Giữ `package-lock.json` để các máy dùng cùng phiên bản.
 
 ## 6. Chạy dự án
 
-Mở **hai cửa sổ PowerShell**, đều tại thư mục dự án.
-
-**Cửa sổ 1 — Laravel:**
-
-```powershell
-cd "C:\xampp\htdocs\DT_WEB"
-php artisan serve
-```
-
-**Cửa sổ 2 — Vite:**
-
-```powershell
-cd "C:\xampp\htdocs\DT_WEB"
-npm.cmd run dev
-```
-
-Mở **http://127.0.0.1:8000**. Bản hiện tại hiển thị trang chào Laravel mặc định. Giữ hai cửa sổ đang chạy; nhấn `Ctrl+C` trong từng cửa sổ để dừng.
-
-Nếu Laravel chọn cổng khác, mở địa chỉ được in trong terminal. Địa chỉ Vite thường dùng cổng 5173 để phục vụ tài nguyên; địa chỉ website là địa chỉ Laravel.
-
-Để chạy với tài nguyên đã build, thay bước chạy Vite bằng:
+Để xem và kiểm thử, chạy trong thư mục có file `artisan`.
 
 ```powershell
 npm.cmd run build
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Build thành công thì chạy `php artisan serve`, không cần giữ `npm.cmd run dev`. Khi sửa CSS/JavaScript, chạy lại build hoặc quay về chế độ dev.
+| Trang | Cách thử với dữ liệu mẫu |
+| --- | --- |
+| [Cửa hàng](http://127.0.0.1:8000/) | Mở sản phẩm, đổi quy cách, thêm vào giỏ và đặt COD. Có thể đặt khi chưa đăng nhập. |
+| [Tra cứu đơn](http://127.0.0.1:8000/tra-cuu-don-hang) | Nhập mã `DTDEMO003` và số điện thoại `0000000003`. |
+| [Quản trị](http://127.0.0.1:8000/admin/dang-nhap) | Dùng `admin` / `admin123` trên database demo mới. Có 3 đơn chờ xác nhận và 18 đơn ở các trạng thái còn lại. |
+
+Tài khoản mẫu chỉ dành cho máy cá nhân. Khi để trống `OTP_URL`, dịch vụ OTP tắt và không gửi SMS. Muốn kiểm tra chức năng có OTP cần cấu hình dịch vụ của nhóm.
+
+Trong **Quản lý kho → Nhập kho**, file Excel cung cấp hai cột `ma_quy_cach` và `so_luong_nhap`. Điền nhà cung cấp và đơn giá nhập từng SKU trước khi xác nhận. Tồn kho được ghi vào MySQL. Danh sách phiếu nhập hiện chỉ lưu theo phiên quản trị.
+
+### Khi sửa React
+
+Giữ Laravel chạy ở cửa sổ 1. Mở cửa sổ 2 tại cùng thư mục để Vite tự cập nhật giao diện khi lưu file.
+
+```powershell
+npm.cmd run dev
+```
+
+Luôn mở URL Laravel ở cổng 8000 để React gọi `/api/...` đúng phiên. Cổng 5173 dành cho Vite. Tránh mở `localhost/DT_WEB/public` vì router và API dùng đường dẫn từ gốc. Để quay về bản build, dừng Vite bằng `Ctrl+C`, kiểm tra `public/hot` đã biến mất, chạy `npm.cmd run build` rồi tải lại trang bằng `Ctrl+Shift+R`.
 
 ## Cập nhật sau khi lấy code mới
 
 Lưu hoặc commit công việc của mình trước khi kéo code. Tại nhánh cần cập nhật:
 
 ```powershell
-git pull
+git pull --ff-only
 composer install
-npm.cmd install
+npm.cmd ci
 php artisan config:clear
+php artisan migrate
+npm.cmd run build
 ```
 
-Đối chiếu `.env.example` nếu có cấu hình mới và cập nhật `.env` thủ công. Chỉ chạy migration mới sau khi kiểm tra thay đổi database và thống nhất với người phụ trách backend.
+Kiểm tra tên database và sao lưu trước khi áp dụng migration mới. Không chạy `migrate:fresh` trên database đang dùng. Không cần nạp lại seed sau mỗi lần cập nhật. Kiểm tra TypeScript bằng `npx.cmd tsc --noEmit`.
 
 ## Lỗi thường gặp
 
@@ -167,7 +178,7 @@ php artisan config:clear
 | Thiếu bảng sessions/cache/jobs | Đặt session/cache về `file`, queue về `sync` như `.env.example`, rồi chạy `php artisan config:clear`. |
 | MySQL báo `Connection refused` | Kiểm tra dịch vụ MySQL đã chạy và `DB_HOST`, `DB_PORT` đúng. |
 | MySQL báo `Access denied` hoặc `Unknown database` | Kiểm tra tài khoản/mật khẩu và tên database trong `.env`. |
-| Không tìm thấy Vite manifest hoặc thiếu CSS | Chạy `npm.cmd install`, rồi `npm.cmd run dev` hoặc `npm.cmd run build`. |
+| Không tìm thấy Vite manifest, thiếu CSS hoặc vẫn thấy trang cũ | Kiểm tra nhánh bằng `git branch --show-current`, chạy `npm.cmd ci`, rồi `npm.cmd run dev` hoặc `npm.cmd run build`. |
 | PowerShell chặn `npm.ps1` | Dùng `npm.cmd` như các lệnh trong hướng dẫn này. |
 | Vite báo phiên bản Node.js không phù hợp | Cài Node.js LTS đáp ứng yêu cầu, mở terminal mới rồi kiểm tra `node -v`. |
 
@@ -175,9 +186,10 @@ php artisan config:clear
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `routes/web.php` | Các đường dẫn web |
-| `resources/views` | Giao diện Blade |
-| `resources/css`, `resources/js` | CSS và JavaScript được Vite xử lý |
+| `routes/web.php`, `routes/catalog.php` | Đường dẫn Laravel và API. Đặt API trước route cuối trả giao diện React. |
+| `resources/views/app.blade.php` | Nạp Vite và CSRF cho React |
+| `resources/ts/pages`, `components`, `styles` | Trang khách, quản trị, thành phần và CSS |
+| `resources/ts/services/api.ts`, `resources/ts/context/StoreContext.tsx` | Gọi API, đồng bộ phiên, giỏ hàng và dữ liệu cửa hàng |
 | `app/Http/Controllers` | Controller xử lý yêu cầu |
 | `app/Models` | Model làm việc với database |
 | `database/migrations`, `database/seeders` | Thay đổi cấu trúc bảng và tạo dữ liệu mẫu |
