@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TrangThaiDonHang;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,9 @@ class StoreSnapshot
                 $q->whereIn('ma_don_hang', $request->session()->get('store.guest_orders', []));
             }
         })->orderByDesc('ngay_dat')->orderByDesc('ma_don_hang')->get();
+        foreach ($orders as $order) {
+            $order->trang_thai_tiep_theo = $admin ? TrangThaiDonHang::from($order->trang_thai)->tiepTheo() : [];
+        }
         $reviews = DB::table('danh_gia_san_pham')->whereIn('ma_san_pham', $products->pluck('ma_san_pham'))->get();
         $customers = $admin ? DB::table('khach_hang')->get() : DB::table('khach_hang')
             ->whereIn('ma_khach_hang', $reviews->pluck('ma_khach_hang'))->get(['ma_khach_hang', 'ho_ten'])
@@ -67,7 +71,10 @@ class StoreSnapshot
                 'chi_tiet_don_hang' => DB::table('chi_tiet_don_hang')->whereIn('ma_don_hang', $orders->pluck('ma_don_hang'))->get(),
             ],
             'session' => ['currentAdminId' => $admin?->ma_quan_tri_vien, 'currentCustomerId' => $customer?->ma_khach_hang],
-            'settings' => config('store'),
+            'settings' => [
+                ...config('store'),
+                'otpEnabled' => str_starts_with((string) config('services.otp.url'), 'https://'),
+            ],
             'stockReceipts' => $admin ? $request->session()->get('store.stock_receipts', []) : [],
             'csrfToken' => csrf_token(),
         ];
