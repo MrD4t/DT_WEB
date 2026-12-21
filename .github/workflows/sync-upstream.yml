@@ -1,48 +1,64 @@
+
 name: Sync All Branches from Upstream
 
 on:
+  # Run manually
   workflow_dispatch:
 
+  # Run every 15 minutes
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
 
+# Allow GitHub Actions to push commits to the fork
 permissions:
   contents: write
 
+# Prevent concurrent sync operations
 concurrency:
   group: sync-upstream
   cancel-in-progress: false
 
 jobs:
   sync:
+    name: Sync Upstream Branches
     runs-on: ubuntu-latest
 
     steps:
+      # Checkout the fork repository
       - name: Checkout fork
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # Fetch all branches from upstream
       - name: Fetch upstream
         run: |
           git remote add upstream https://github.com/VOVANNAM2812/DT_WEB.git
-          git fetch upstream '+refs/heads/*:refs/remotes/upstream/*'
 
-      - name: Sync all upstream branches
+          git fetch upstream \
+            '+refs/heads/*:refs/remotes/upstream/*'
+
+      # Push all upstream branches to the fork
+      - name: Sync all branches
         shell: bash
         run: |
+          set +e
+
+          git for-each-ref \
+            --format='%(refname)' \
+            refs/remotes/upstream/ |
           while read -r ref; do
+
             branch="${ref#refs/remotes/upstream/}"
 
+            echo "--------------------------------"
             echo "Syncing branch: $branch"
+            echo "--------------------------------"
 
             if git push origin "$ref:refs/heads/$branch"; then
-              echo "Successfully synced: $branch"
+              echo "SUCCESS: $branch"
             else
-              echo "::warning::Could not sync branch: $branch"
+              echo "::warning::FAILED: $branch"
             fi
-          done < <(
-            git for-each-ref \
-              --format='%(refname)' \
-              refs/remotes/upstream/
-          )
+
+          done
