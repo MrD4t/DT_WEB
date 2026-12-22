@@ -29,9 +29,7 @@ return [
     ],
 
     'otp' => [
-        'url' => env('OTP_URL', 'https://besieuthidt.io.vn/sign-in'),
-        'send_field' => env('OTP_SEND_SUCCESS_FIELD', 'success'),
-        'verify_field' => env('OTP_VERIFY_SUCCESS_FIELD', 'success'),
+        'url' => env('OTP_URL', ''),
     ],
 
     'slack' => [

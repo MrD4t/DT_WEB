@@ -203,10 +203,46 @@ class StoreApiTest extends TestCase
     private function fakeOtp(): void
     {
         Http::preventStrayRequests();
-        config(['services.otp.send_field' => 'success', 'services.otp.verify_field' => 'success']);
-        Http::fake(fn ($request) => Http::response([
-            'success' => str_ends_with($request->url(), '/create-otp') || $request['otp'] === '123456',
-        ]));
+        Http::fake(fn ($request) => str_ends_with($request->url(), '/create-otp')
+            ? Http::response(['message' => 'Sent', 'numberPhone' => $request['numberPhone']])
+            : ($request['otp'] === '123456'
+                ? Http::response(['message' => 'OK', 'token' => 'private-token', 'user' => ['id' => 9]])
+                : Http::response(['error' => 'Invalid'], 401)));
+    }
+
+    public function test_otp_rejects_invalid_provider_responses_and_hides_private_data(): void
+    {
+        Http::preventStrayRequests();
+        $phone = '0901234123';
+        Http::fake(['https://otp.invalid/sign-in*' => Http::sequence()
+            ->push(['message' => 'Sent', 'numberPhone' => $phone])
+            ->push(['success' => true])
+            ->push(['token' => 'private-token', 'user' => []])
+            ->push(['token' => 'private-token', 'user' => ['id' => 9]])]);
+        $this->action('otp_request', compact('phone'))->assertOk();
+        $payload = ['phone' => $phone, 'code' => '123456'];
+        foreach ([1, 2] as $attempt) {
+            $this->action('otp_verify', $payload)->assertStatus(503)->assertDontSee('private-token');
+            $this->assertNull(session('store.customer_id'));
+            $this->assertDatabaseMissing('khach_hang', ['so_dien_thoai' => $phone]);
+        }
+        $this->action('otp_verify', $payload)->assertOk()->assertDontSee('private-token')->assertDontSee('otp.invalid');
+        Http::assertSentCount(4);
+    }
+
+    public function test_otp_rejects_phone_mismatch_and_handles_provider_limits(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['https://otp.invalid/sign-in/create-otp' => Http::sequence()
+            ->push(['message' => 'Sent', 'numberPhone' => '0900000000'])
+            ->push('private-error', 429)
+            ->push('private-error', 500)]);
+        foreach ([503, 429, 503] as $i => $status) {
+            $phone = '090123456'.$i;
+            $this->action('otp_request', compact('phone'))->assertStatus($status)->assertDontSee('private-error');
+            $this->assertDatabaseMissing('xac_thuc_otp', ['so_dien_thoai' => $phone]);
+        }
+        Http::assertSentCount(3);
     }
 
     public function test_otp_is_single_use_limited_and_does_not_leak_hmac(): void
