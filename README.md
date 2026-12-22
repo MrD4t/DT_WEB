@@ -195,7 +195,7 @@ Kiểm tra tên database và sao lưu trước khi áp dụng migration mới. K
 | --- | --- |
 | `routes/web.php`, `routes/catalog.php` | Đường dẫn Laravel và API. Đặt API trước route cuối trả giao diện React. |
 | `resources/views/app.blade.php` | Nạp Vite và CSRF cho React |
-| `resources/ts/pages`, `components`, `styles` | Trang khách, quản trị, thành phần và CSS |
+| `resources/ts/pages`, `resources/ts/components`, `resources/css` | Trang khách, quản trị, thành phần và CSS |
 | `resources/ts/services/api.ts`, `resources/ts/context/StoreContext.tsx` | Gọi API, đồng bộ phiên, giỏ hàng và dữ liệu cửa hàng |
 | `app/Http/Controllers` | Controller xử lý yêu cầu |
 | `app/Models` | Model làm việc với database |
