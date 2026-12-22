@@ -137,6 +137,8 @@ npm.cmd run build
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
+Trên Windows, có thể chạy trực tiếp file `run.bat` để tự động build giao diện, mở trình duyệt và khởi động server Laravel.
+
 | Trang | Cách thử với dữ liệu mẫu |
 | --- | --- |
 | [Cửa hàng](http://127.0.0.1:8000/) | Mở sản phẩm, đổi quy cách, thêm vào giỏ và đặt COD. Có thể đặt khi chưa đăng nhập. |
