@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { resolveAssetUrl } from '../utils/format';
 
 export const LoginPage: React.FC = () => {
   const { requestOtp, verifyOtp, settings } = useStore();
@@ -13,180 +14,239 @@ export const LoginPage: React.FC = () => {
 
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [otpSent, setOtpSent] = useState(false);
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isPhoneValid = /^0[0-9]{9}$/.test(phone);
+  const isOtpComplete = /^[0-9]{6}$/.test(otp);
+  const busy = sendingOtp || verifyingOtp;
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
 
   if (!settings.otpEnabled) {
     return (
-      <div className="card mx-auto my-8 max-w-md p-6">
-        <h1 className="text-lg font-bold">Đăng nhập bằng OTP chưa được bật</h1>
-        <p className="my-4">Bạn vẫn có thể mua hàng, thanh toán khi nhận hàng và tra cứu đơn bằng số điện thoại.</p>
-        <div className="flex flex-wrap gap-3">
-          <Link className="btn btn-primary" to="/">Xem sản phẩm</Link>
-          <Link className="btn btn-outline" to="/tra-cuu-don-hang">Tra cứu đơn</Link>
+      <div className="mx-auto my-8 w-full max-w-[420px]">
+        <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-7 shadow-xs">
+          <h1 className="text-lg font-bold text-stone-900">Đăng nhập OTP đang tạm tắt</h1>
+          <p className="mt-2 text-sm text-stone-600">
+            Bạn vẫn có thể đặt hàng trực tiếp và tra cứu đơn bằng số điện thoại.
+          </p>
+          <div className="mt-5 flex gap-2.5">
+            <Link
+              to="/"
+              className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700"
+            >
+              Xem sản phẩm
+            </Link>
+            <Link
+              to="/tra-cuu-don-hang"
+              className="inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-700 hover:bg-stone-50"
+            >
+              Tra cứu đơn
+            </Link>
+          </div>
+          <div className="mt-5 border-t border-stone-100 pt-4 text-center text-xs text-stone-500">
+            <Link to="/admin/dang-nhap" className="font-semibold text-brand-600 hover:underline">
+              Đăng nhập quản trị
+            </Link>
+          </div>
         </div>
-        <Link className="mt-5 block text-sm underline" to="/admin/dang-nhap">Đăng nhập quản trị</Link>
       </div>
     );
   }
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const res = await requestOtp(phone);
-    if (!res.ok) {
-      setError(res.error ?? 'Không thể gửi mã OTP');
-      return;
+  const handlePhoneChange = (raw: string) => {
+    const cleaned = raw.replace(/[^0-9]/g, '').slice(0, 10);
+    setPhone(cleaned);
+    if (error) setError('');
+    if (otpSent && cleaned !== phone) {
+      setOtpSent(false);
+      setOtp('');
+      setCooldown(0);
     }
-    setStep('otp');
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendOtpCode = async () => {
+    if (busy || cooldown > 0) return;
     setError('');
-    const res = await verifyOtp(phone, otp);
-    if (!res.ok) {
-      setError(res.error ?? 'Xác thực OTP thất bại');
+    if (!isPhoneValid) {
+      setError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.');
       return;
     }
-    navigate(from, { replace: true });
+    setSendingOtp(true);
+    try {
+      const res = await requestOtp(phone);
+      if (!res.ok) {
+        setError(res.error ?? 'Không thể gửi mã OTP. Vui lòng thử lại.');
+        return;
+      }
+      setOtp('');
+      setOtpSent(true);
+      setCooldown(60);
+      window.setTimeout(() => otpInputRef.current?.focus(), 40);
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError('');
+
+    if (!isPhoneValid) {
+      setError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.');
+      return;
+    }
+    if (!otpSent) {
+      setError('Vui lòng nhấn "Nhận mã" trước khi đăng nhập.');
+      return;
+    }
+    if (!isOtpComplete) {
+      setError('Vui lòng nhập đủ 6 chữ số OTP.');
+      otpInputRef.current?.focus();
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const res = await verifyOtp(phone, otp);
+      if (!res.ok) {
+        setError(res.error ?? 'Mã OTP không đúng hoặc đã hết hạn.');
+        return;
+      }
+      navigate(from, { replace: true });
+    } finally {
+      setVerifyingOtp(false);
+    }
   };
 
   return (
-    <div className="mx-auto my-4 w-full max-w-md">
-      <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-sm">
-        {/* Top Accent Header */}
-        <div className="border-b border-stone-100 bg-stone-50/80 px-6 py-5">
-          <div className="flex items-center gap-3.5">
-            <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-              {step === 'phone' ? <Smartphone size={20} /> : <KeyRound size={20} />}
-            </div>
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
-                Tài khoản thành viên DT Food
-              </div>
-              <h1 className="mt-0.5 text-lg font-extrabold text-stone-900">
-                Đăng nhập bằng SĐT / OTP
-              </h1>
-            </div>
-          </div>
-
-          {/* 2-Step Pill Progress */}
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <div
-              className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold ${
-                step === 'phone'
-                  ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200'
-                  : 'bg-white text-brand-700 border border-stone-200'
-              }`}
-            >
-              <CheckCircle2 size={14} className="shrink-0" />
-              <span>1. Số điện thoại</span>
-            </div>
-            <div
-              className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold ${
-                step === 'otp'
-                  ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200'
-                  : 'bg-white text-stone-400 border border-stone-200'
-              }`}
-            >
-              <KeyRound size={14} className="shrink-0" />
-              <span>2. Mã xác thực OTP</span>
-            </div>
-          </div>
+    <div className="mx-auto my-6 sm:my-10 w-full max-w-[420px]">
+      <div className="rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-8 shadow-xs">
+        <div className="text-center">
+          <img
+            src={resolveAssetUrl('/images/logo.png')}
+            alt="Siêu thị DT"
+            className="mx-auto h-11 w-11 rounded-xl border border-stone-200/80 bg-stone-50 p-1.5 object-contain"
+          />
+          <h1 className="mt-3.5 text-xl font-bold text-stone-900">Đăng nhập</h1>
+          <p className="mt-1 text-xs sm:text-sm text-stone-500">
+            Nhập số điện thoại để nhận mã xác thực OTP
+          </p>
         </div>
 
-        <div className="p-6">
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
-            >
-              {error}
-            </div>
-          )}
-
-          {step === 'phone' ? (
-            <form onSubmit={handleRequestOtp} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-stone-700">
-                  Số điện thoại di động (10 chữ số)
-                </label>
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  inputMode="numeric"
-                  className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="VD: 0908111222"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700"
-              >
-                <span>Nhận mã OTP xác thực</span>
-                <ArrowRight size={16} />
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="rounded-xl border border-brand-200 bg-brand-50/80 px-4 py-3 text-xs text-brand-800">
-                <div>
-                  Đã gửi mã OTP tới số <strong className="font-bold">{phone}</strong>.
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-stone-700">
-                  Nhập mã OTP (6 chữ số)
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  inputMode="numeric"
-                  className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-center font-mono text-base font-bold tracking-[0.35em] text-stone-900 placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-stone-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="Nhập 6 số OTP..."
-                />
-              </div>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 text-xs font-bold text-stone-700 transition-colors hover:bg-stone-50"
-                  onClick={() => {
-                    setStep('phone');
-                    setOtp('');
-                    setError('');
-                  }}
-                >
-                  <ArrowLeft size={14} />
-                  <span>Đổi SĐT</span>
-                </button>
-                <button
-                  type="submit"
-                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-bold text-white transition-colors hover:bg-brand-700"
-                >
-                  Xác nhận &amp; Đăng nhập
-                </button>
-              </div>
-            </form>
-          )}
-
-          <p className="mt-4 text-sm text-stone-600">Bạn có thể đặt hàng và tra cứu đơn mà không cần đăng nhập.</p>
-
-          <div className="mt-5 border-t border-stone-100 pt-4 text-center text-xs text-stone-500">
-            Dành cho nhân sự vận hành:{' '}
-            <Link to="/admin/dang-nhap" className="font-bold text-brand-600 hover:text-brand-700 hover:underline">
-              Đăng nhập Cổng Quản trị →
-            </Link>
+        {error && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+          >
+            {error}
           </div>
+        )}
+
+        <form onSubmit={handleVerifySubmit} className="mt-6 space-y-4" noValidate>
+          <div>
+            <label
+              htmlFor="login-phone-input"
+              className="mb-1.5 block text-xs font-semibold text-stone-700"
+            >
+              Số điện thoại
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="login-phone-input"
+                type="tel"
+                required
+                maxLength={10}
+                inputMode="numeric"
+                autoComplete="tel"
+                disabled={busy}
+                value={phone}
+                onChange={(e) => handlePhoneChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !otpSent) {
+                    e.preventDefault();
+                    void sendOtpCode();
+                  }
+                }}
+                placeholder="0908111222"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3.5 text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/15 disabled:bg-stone-100"
+              />
+              <button
+                type="button"
+                disabled={busy || cooldown > 0 || !isPhoneValid}
+                onClick={() => void sendOtpCode()}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-600 bg-white px-3.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400"
+              >
+                {sendingOtp && <Loader2 size={13} className="animate-spin" />}
+                <span>
+                  {sendingOtp
+                    ? 'Đang gửi...'
+                    : cooldown > 0
+                      ? `Gửi lại (${cooldown}s)`
+                      : otpSent
+                        ? 'Gửi lại'
+                        : 'Nhận mã'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="login-otp-input" className="text-xs font-semibold text-stone-700">
+                Mã OTP
+              </label>
+              {otpSent && (
+                <span className="text-[11px] font-medium text-brand-700">
+                  Đã gửi mã tới {phone}
+                </span>
+              )}
+            </div>
+            <input
+              ref={otpInputRef}
+              id="login-otp-input"
+              type="text"
+              required
+              maxLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              disabled={busy}
+              value={otp}
+              onChange={(e) => {
+                setOtp(e.target.value.replace(/[^0-9]/g, '').slice(0, 6));
+                if (error) setError('');
+              }}
+              placeholder="Nhập mã OTP 6 chữ số"
+              className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm font-medium tracking-widest text-stone-900 placeholder:tracking-normal placeholder:font-normal placeholder:text-stone-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/15 disabled:bg-stone-100"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={busy || !isPhoneValid || !isOtpComplete}
+            className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {verifyingOtp && <Loader2 size={15} className="animate-spin" />}
+            <span>{verifyingOtp ? 'Đang xác nhận...' : 'Đăng nhập'}</span>
+          </button>
+        </form>
+
+        <div className="mt-6 border-t border-stone-100 pt-4 text-center text-xs text-stone-500">
+          <Link to="/admin/dang-nhap" className="hover:text-brand-600 hover:underline">
+            Đăng nhập quản trị
+          </Link>
         </div>
       </div>
     </div>

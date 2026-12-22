@@ -39,6 +39,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, key?:
   if (!response.ok || !data) {
     const reason = data?.errors && Object.values(data.errors).flat()[0];
     const message = response.status === 419 ? 'Phiên đã hết hạn. Vui lòng thử lại.'
+      : response.status === 503 ? (data?.message || 'Dịch vụ tạm thời chưa sẵn sàng. Vui lòng thử lại sau.')
       : response.status >= 500 ? 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.'
       : reason || data?.message || 'Phản hồi của máy chủ không hợp lệ.';
     throw new ApiError(response.status, message);
