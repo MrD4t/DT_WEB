@@ -41,6 +41,15 @@ class ZaloBotHandler
 
         $isFirstContact = $this->store->recordChatInteraction($chatId, $zaloUserId, $displayName, $chatType);
 
+        Log::info('[ZaloBot] Incoming event', [
+            'event_name' => $event['event_name'] ?? null,
+            'chat_id' => $chatId,
+            'chat_type' => $chatType,
+            'from_id' => $zaloUserId,
+            'display_name' => $displayName,
+            'text' => $message['text'] ?? null,
+        ]);
+
         // Nếu payload Zalo có kèm SĐT thì tự lưu luôn
         $payloadPhone = ZaloPhoneNormalizer::extractPayloadPhone($message);
         if ($payloadPhone !== null && ! $this->store->getPhoneLink($payloadPhone)) {
@@ -104,6 +113,29 @@ class ZaloBotHandler
         // 0. Phân cấp /help và /start theo quyền
         if ($lower === '/help' || $lower === '/start') {
             $this->replySafe($chatId, $isAdmin ? $this->buildAdminHelpMessage($chatId) : $this->buildUserHelpMessage());
+
+            return;
+        }
+
+        // 0.5 Cho phép user dùng /dangky <SĐT>, /dk <SĐT>, /register <SĐT>, /sdt <SĐT> để đăng ký SĐT
+        if (preg_match('/^\/(?:dangky|dk|register|sdt)(?:\s+(.*))?$/iu', $text, $regMatch)) {
+            $regPhone = ZaloPhoneNormalizer::extractPhoneFromText((string) ($regMatch[1] ?? ''));
+            if ($regPhone !== null) {
+                $linkChatId = $isPrivate ? $chatId : ($zaloUserId ?? $chatId);
+                $this->linkPhoneToChat(
+                    phone: $regPhone,
+                    chatId: $linkChatId,
+                    zaloUserId: $zaloUserId,
+                    displayName: $displayName,
+                    chatType: $linkChatId === $chatId ? $chatType : 'PRIVATE',
+                    replyChatId: $chatId,
+                );
+            } else {
+                $this->replySafe(
+                    $chatId,
+                    "[{$this->brandName}]\nSố điện thoại không hợp lệ. Bạn chỉ cần nhắn thẳng 10 chữ số điện thoại (dạng 09xxxxxxxx) là Bot sẽ tự lưu."
+                );
+            }
 
             return;
         }

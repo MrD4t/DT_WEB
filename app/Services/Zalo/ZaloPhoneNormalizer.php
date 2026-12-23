@@ -11,7 +11,8 @@ class ZaloPhoneNormalizer
 
     public static function normalizeChatPhone(string $input): ?string
     {
-        $compact = preg_replace('/[\s.\-()]/', '', trim($input)) ?? '';
+        // Loại bỏ ký tự điều khiển/ẩn Unicode (copy từ danh bạ iOS/Android) và khoảng trắng/dấu phân tách
+        $compact = preg_replace('/[\p{C}\p{Z}\s.\-()\/_]+/u', '', trim($input)) ?? '';
         if (preg_match('/^0[0-9]{9}$/', $compact)) {
             return $compact;
         }
@@ -24,12 +25,15 @@ class ZaloPhoneNormalizer
 
     public static function extractPhoneFromText(string $text): ?string
     {
-        $direct = self::normalizeChatPhone($text);
+        // Xóa các ký tự điều khiển/bidi ẩn trước khi tìm SĐT trong chuỗi
+        $cleanText = preg_replace('/[\p{C}]+/u', '', $text) ?? $text;
+
+        $direct = self::normalizeChatPhone($cleanText);
         if ($direct !== null) {
             return $direct;
         }
 
-        if (! preg_match_all('/(?<!\d)(?:\+?84|0)(?:[\s.\-()]*\d){9}(?!\d)/', $text, $matches)) {
+        if (! preg_match_all('/(?<!\d)(?:\+?84|0)(?:[\p{Z}\s.\-()\/_]*\d){9}(?!\d)/u', $cleanText, $matches)) {
             return null;
         }
 

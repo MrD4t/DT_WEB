@@ -225,6 +225,11 @@ Artisan::command('zalo:poll', function (ZaloBotClient $zalo, ZaloBotHandler $han
             $response = $zalo->getUpdates($timeout);
             $consecutiveErrors = 0;
             foreach (ZaloBotClient::extractEvents($response) as $event) {
+                $evName = (string) ($event['event_name'] ?? 'unknown');
+                $evChat = (string) ($event['message']['chat']['id'] ?? '?');
+                $evFrom = (string) ($event['message']['from']['display_name'] ?? $event['message']['from']['id'] ?? '?');
+                $evText = (string) ($event['message']['text'] ?? '');
+                $this->line("[ZaloPolling] [{$evName}] chat={$evChat} from={$evFrom}: {$evText}");
                 $handler->handleEvent($event);
             }
         } catch (ZaloBotApiException $e) {
