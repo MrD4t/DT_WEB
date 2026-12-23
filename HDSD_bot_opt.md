@@ -93,8 +93,8 @@ Mở 2 cửa sổ PowerShell:
 
 | Tin nhắn gửi cho Bot | Chức năng |
 | --- | --- |
-| `0908111222` *(hoặc câu có chứa SĐT)* | Tự động liên kết SĐT với Zalo cá nhân của khách |
-| `kiểm tra` *(hoặc `kiemtra`, `sđt`)* | Xem các SĐT đang liên kết với Zalo của chính khách |
+| `0908111222` *(hoặc `/dangky 0908111222`)* | Tự động liên kết SĐT với Zalo cá nhân của khách |
+| `/id` *(hoặc `id`, `chatid`, `kiểm tra`, `sđt`)* | Xem `Chat ID` của bạn và các SĐT đang liên kết với Zalo của bạn |
 | `hủy` hoặc `hủy 0908111222` | Tự hủy liên kết SĐT khỏi Zalo của chính khách |
 | `hướng dẫn` *(hoặc `/help`, `/start`, `hi`, `xin chào`)* | Xem hướng dẫn dành riêng cho khách hàng |
 | `hỗ trợ` *(hoặc `liên hệ`, `cskh`)* | Xem Hotline (`0833 41 6868`), Email và địa chỉ CSKH |

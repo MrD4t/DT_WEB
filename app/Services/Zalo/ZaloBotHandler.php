@@ -117,6 +117,13 @@ class ZaloBotHandler
             return;
         }
 
+        // 0.2 Cho phép cả người dùng lẫn Admin xem Chat ID của chính mình qua /id hoặc /chatid
+        if (! $isAdmin && in_array($lower, ['/id', '/chatid'], true)) {
+            $this->replyUserInfo($chatId);
+
+            return;
+        }
+
         // 0.5 Cho phép user dùng /dangky <SĐT>, /dk <SĐT>, /register <SĐT>, /sdt <SĐT> để đăng ký SĐT
         if (preg_match('/^\/(?:dangky|dk|register|sdt)(?:\s+(.*))?$/iu', $text, $regMatch)) {
             $regPhone = ZaloPhoneNormalizer::extractPhoneFromText((string) ($regMatch[1] ?? ''));
@@ -166,16 +173,8 @@ class ZaloBotHandler
             return;
         }
 
-        if (in_array($lower, ['kiemtra', 'kiểm tra', 'sdt', 'sđt'], true)) {
-            $links = $this->store->getLinksByChatId($chatId);
-            $phoneList = count($links) > 0
-                ? implode("\n", array_map(fn (object $l): string => "- {$l->phone}", $links))
-                : '(Chưa có số điện thoại nào được liên kết)';
-            $this->replySafe($chatId, implode("\n", [
-                "[{$this->brandName()}]",
-                'Số điện thoại đang liên kết nhận OTP với Zalo của bạn:',
-                $phoneList,
-            ]));
+        if (in_array($lower, ['id', 'chatid', 'chat id', 'kiemtra', 'kiểm tra', 'sdt', 'sđt'], true)) {
+            $this->replyUserInfo($chatId);
 
             return;
         }
@@ -559,6 +558,20 @@ class ZaloBotHandler
         return "- {$link->phone} -> {$link->chat_id}{$typeTag}".($extra !== '' ? " ({$extra})" : '');
     }
 
+    private function replyUserInfo(string $chatId): void
+    {
+        $links = $this->store->getLinksByChatId($chatId);
+        $phoneList = count($links) > 0
+            ? implode("\n", array_map(fn (object $l): string => "- {$l->phone}", $links))
+            : '(Chưa có số điện thoại nào được liên kết)';
+        $this->replySafe($chatId, implode("\n", [
+            "[{$this->brandName()}]",
+            "Chat ID của bạn: {$chatId}",
+            'Số điện thoại đang liên kết nhận OTP với Zalo của bạn:',
+            $phoneList,
+        ]));
+    }
+
     private function buildUserHelpMessage(): string
     {
         $botName = (string) config('services.zalo_bot.bot_display_name', 'Bot OTP Siêu thị DT');
@@ -572,7 +585,8 @@ class ZaloBotHandler
             '3. Nhập mã OTP 6 chữ số Bot gửi qua Zalo lên website để đăng nhập.',
             '',
             'Tiện ích dành cho bạn:',
-            '- kiểm tra : Xem SĐT đang liên kết với Zalo của bạn',
+            '- /id hoặc id : Xem Chat ID và SĐT đang liên kết của bạn',
+            '- kiểm tra : Xem Chat ID và SĐT đang liên kết với Zalo của bạn',
             '- hủy hoặc hủy <SĐT> : Tự gỡ liên kết SĐT của bạn',
             '- hỗ trợ : Xem Hotline & CSKH Siêu thị DT',
             '- /help : Xem lại hướng dẫn này',
