@@ -71,6 +71,28 @@ RestartSec=3
 WantedBy=multi-user.target
 ```
 
+### Đổi tên hoặc chỉnh sửa `/etc/systemd/system/web.service`
+
+- **Đổi TÊN file service** (ví dụ `web.service` → `myapp.service`):
+  ```bash
+  sudo systemctl disable --now web.service
+  sudo mv /etc/systemd/system/web.service /etc/systemd/system/myapp.service
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now myapp.service
+  systemctl status myapp.service
+  ```
+
+- **Đổi NỘI DUNG bên trong** (đổi `WorkingDirectory`, `ExecStart`, cổng...):
+  ```bash
+  sudo nano /etc/systemd/system/web.service
+  # Lưu file: Ctrl+O -> Enter -> Ctrl+X
+  sudo systemctl daemon-reload
+  sudo systemctl restart web.service
+  systemctl status web.service
+  ```
+
+> **Lưu ý:** Mỗi khi sửa hoặc đổi tên file trong `/etc/systemd/system/`, luôn chạy `sudo systemctl daemon-reload` trước khi `start`/`restart`.
+
 ---
 
 ## 4. Cấu hình Cloudflare Tunnel
