@@ -15,6 +15,7 @@ class CompanyOtpTest extends TestCase
         parent::setUp();
         Http::preventStrayRequests();
         config([
+            'services.zalo_bot.enabled' => false,
             'services.otp.url' => 'https://otp.invalid/sign-in',
             'services.otp.send_field' => 'success',
             'services.otp.verify_field' => 'success',
@@ -77,6 +78,31 @@ class CompanyOtpTest extends TestCase
         } catch (HttpException $e) {
             $this->assertSame(429, $e->getStatusCode());
             $this->assertSame('vui lòng đợi 10 phút rồi thử lại...', $e->getMessage());
+        }
+    }
+
+    public function test_allows_http_otp_url_in_local_or_testing_but_requires_https_in_production(): void
+    {
+        config(['services.otp.url' => 'http://127.0.0.1:3001/sign-in']);
+        $this->assertTrue(CompanyOtp::isEnabled());
+
+        Http::fake([
+            'http://127.0.0.1:3001/sign-in/create-otp' => Http::response(['success' => true], 200),
+            'http://127.0.0.1:3001/sign-in' => Http::response(['success' => true], 200),
+        ]);
+
+        $otp = app(CompanyOtp::class);
+        $otp->send('0908111222');
+        $otp->verify('0908111222', '123456');
+
+        $previousEnv = $this->app['env'];
+        try {
+            $this->app['env'] = 'production';
+            $this->assertFalse(CompanyOtp::isEnabled());
+            $this->expectException(HttpException::class);
+            $otp->send('0908111222');
+        } finally {
+            $this->app['env'] = $previousEnv;
         }
     }
 }

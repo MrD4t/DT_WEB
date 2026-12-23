@@ -6,12 +6,18 @@ use App\Http\Controllers\DonHangController;
 use App\Http\Controllers\HoSoController;
 use App\Http\Controllers\ProductImageUploadController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\ZaloWebhookController;
 use App\Http\Middleware\RequireStoreAccount;
 use App\Http\Middleware\RequireStoreAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/api/store', [StoreController::class, 'index'])->middleware('throttle:120,1');
 Route::post('/api/store/action', [StoreController::class, 'action'])->middleware('throttle:120,1');
+
+// Phần mở rộng Zalo Bot OTP tích hợp sẵn (bật/tắt qua ZALO_BOT_OTP_ENABLED trong .env)
+Route::post('/api/zalo/webhook', [ZaloWebhookController::class, 'handle']);
+Route::post('/webhook/zalo', [ZaloWebhookController::class, 'handle']);
+Route::get('/api/zalo/health', [ZaloWebhookController::class, 'health']);
 Route::controller(DonHangController::class)->prefix('api')->middleware('throttle:120,1')->group(function () {
     Route::post('don-hang', 'store');
     Route::post('don-hang/tra-cuu', 'lookup');

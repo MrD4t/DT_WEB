@@ -73,7 +73,7 @@ class StoreSnapshot
             'session' => ['currentAdminId' => $admin?->ma_quan_tri_vien, 'currentCustomerId' => $customer?->ma_khach_hang],
             'settings' => [
                 ...config('store'),
-                'otpEnabled' => str_starts_with((string) config('services.otp.url'), 'https://'),
+                'otpEnabled' => CompanyOtp::isEnabled(),
             ],
             'stockReceipts' => $admin ? $request->session()->get('store.stock_receipts', []) : [],
             'csrfToken' => csrf_token(),

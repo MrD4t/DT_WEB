@@ -119,9 +119,9 @@ class StoreController extends Controller
         $key = 'otp-phone:'.hash('sha256', $phone);
         $ipKey = 'otp-ip:'.$r->ip();
         abort_if(RateLimiter::tooManyAttempts($key, 1) || RateLimiter::tooManyAttempts($ipKey, 5),
-            429, 'Vui lòng đợi 60 giây trước khi gửi lại mã.');
-        RateLimiter::hit($key, 60);
-        RateLimiter::hit($ipKey, 60);
+            429, 'Vui lòng đợi 30 giây trước khi gửi lại mã.');
+        RateLimiter::hit($key, 30);
+        RateLimiter::hit($ipKey, 30);
         $this->otp->send($phone);
 
         // Only the provider knows the OTP. Bind its challenge to this browser.

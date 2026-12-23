@@ -84,6 +84,25 @@ return [
             ]) : [],
         ],
 
+        'zalo_bot' => [
+            'driver' => env('ZALO_DB_CONNECTION', 'mysql'),
+            'host' => env('ZALO_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('ZALO_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('ZALO_DB_DATABASE', 'dt_web_zalo_otp'),
+            'username' => env('ZALO_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('ZALO_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('ZALO_DB_SOCKET', env('DB_SOCKET', '')),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
         'pgsql' => [
             'driver' => 'pgsql',
             'url' => env('DB_URL'),

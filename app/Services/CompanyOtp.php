@@ -2,19 +2,47 @@
 
 namespace App\Services;
 
+use App\Services\Zalo\ZaloBotClient;
+use App\Services\Zalo\ZaloOtpService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 class CompanyOtp
 {
+    public static function isEnabled(?string $rawUrl = null): bool
+    {
+        if ($rawUrl === null && ZaloBotClient::isEnabled()) {
+            return true;
+        }
+
+        $url = rtrim($rawUrl ?? (string) config('services.otp.url'), '/');
+        if (str_starts_with($url, 'https://')) {
+            return true;
+        }
+
+        return app()->environment(['local', 'testing']) && str_starts_with($url, 'http://');
+    }
+
     public function send(string $phone): void
     {
+        if (ZaloBotClient::isEnabled()) {
+            app(ZaloOtpService::class)->send($phone);
+
+            return;
+        }
+
         $this->post('/create-otp', ['numberPhone' => $phone], 'send_field');
     }
 
     public function verify(string $phone, string $code): void
     {
+        if (ZaloBotClient::isEnabled()) {
+            app(ZaloOtpService::class)->verify($phone, $code);
+
+            return;
+        }
+
         $this->post('', ['numberPhone' => $phone, 'otp' => $code], 'verify_field');
     }
 
@@ -22,7 +50,7 @@ class CompanyOtp
     {
         $url = rtrim((string) config('services.otp.url'), '/');
         $unavailable = 'Dịch vụ OTP chưa sẵn sàng. Vui lòng thử lại sau.';
-        abort_unless(str_starts_with($url, 'https://'), 503, $unavailable);
+        abort_unless(self::isEnabled($url), 503, $unavailable);
         try {
             $response = Http::acceptJson()->withoutRedirecting()->connectTimeout(3)->timeout(8)
                 ->post($url.$path, $payload);
