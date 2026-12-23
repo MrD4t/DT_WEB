@@ -244,7 +244,7 @@ Kiểm tra tên database trong `.env` và sao lưu dữ liệu trước khi ch�
 | `app/Services`, `app/Enums`, `app/Models` | Nghiệp vụ danh mục, khuyến mãi theo SKU, đặt hàng COD, trừ/hoàn tồn kho, thống kê, phiên đăng nhập và OTP (`CompanyOtp`). |
 | `config/store.php`, `config/services.php` | Thông tin liên hệ cửa hàng, phí/ngưỡng giao hàng miễn phí và cấu hình kết nối dịch vụ OTP. |
 | `resources/views/app.blade.php` | View gốc nạp bundle Vite và thẻ meta `csrf-token` cho React. |
-| `resources/ts/pages`, `resources/ts/components`, `resources/ts/styles` | Giao diện trang khách hàng, cổng quản trị (`pages/admin`), component dùng chung và cấu hình Tailwind CSS 4. |
+| `resources/ts/pages`, `resources/ts/components`, `resources/css` | Trang khách, quản trị, thành phần và CSS |
 | `resources/ts/context/StoreContext.tsx`, `resources/ts/services/api.ts` | Quản lý trạng thái cửa hàng, giỏ hàng theo SKU, đồng bộ phiên/CSRF và gọi API. |
 | `database/migrations`, `database/seeders`, `database/data` | Định nghĩa 14 bảng nghiệp vụ, chuyển đổi khuyến mãi theo SKU và dữ liệu mẫu cửa hàng. |
 | `docs/API_DON_HANG.md`, `database/README.md`, `database/SEED_DAY_DU.md` | Tài liệu chi tiết API đơn hàng COD, cấu trúc CSDL và nguồn dữ liệu mẫu. |
