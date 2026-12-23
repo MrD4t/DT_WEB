@@ -506,25 +506,21 @@ class ZaloBotHandler
     ): void {
         $replyTo = $replyChatId ?? $chatId;
         $existing = $this->store->getPhoneLink($phone);
-        $allowReassign = (bool) config('services.zalo_bot.allow_phone_reassign', false);
 
-        if ($existing && (string) $existing->chat_id === $chatId) {
-            $this->store->upsertPhoneLink($phone, $chatId, $zaloUserId, $displayName, $chatType);
-            $this->replySafe($replyTo, implode("\n", [
-                "[{$this->brandName()}]",
-                "Số điện thoại {$phone} đã được liên kết với Zalo của bạn.",
-                'Bạn có thể quay lại trang Đăng nhập trên website và nhấn "Nhận mã" để nhận OTP.',
-            ]));
-
-            return;
-        }
-
-        if ($existing && (string) $existing->chat_id !== $chatId && ! $allowReassign) {
-            $this->replySafe($replyTo, implode("\n", [
-                "[{$this->brandName()}]",
-                "Số điện thoại {$phone} hiện đã được liên kết với một tài khoản Zalo khác.",
-                'Để đổi sang Zalo mới, vui lòng dùng tài khoản Zalo cũ nhắn "hủy" trước hoặc liên hệ Admin.',
-            ]));
+        if ($existing) {
+            if ((string) $existing->chat_id === $chatId) {
+                $this->replySafe($replyTo, implode("\n", [
+                    "[{$this->brandName()}]",
+                    "Số điện thoại {$phone} đã được đăng ký với Zalo của bạn rồi, không cần đăng ký lại.",
+                    'Bạn có thể quay lại trang Đăng nhập trên website và nhấn "Nhận mã" để nhận OTP.',
+                ]));
+            } else {
+                $this->replySafe($replyTo, implode("\n", [
+                    "[{$this->brandName()}]",
+                    "Số điện thoại {$phone} đã được đăng ký trước đó nên không thể đăng ký thêm.",
+                    'Nếu cần đổi tài khoản Zalo, hãy dùng Zalo cũ nhắn "hủy" trước hoặc liên hệ Admin.',
+                ]));
+            }
 
             return;
         }
