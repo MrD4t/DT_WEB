@@ -247,9 +247,9 @@
         "so_luong_ton": 48,
         "thu_tu": 3,
         "hinh_anh": [
-          "images/products/dtnest-tre-em-loc.webp",
-          "images/products/dtnest-tre-em-loc-2.webp",
-          "images/products/dtnest-tre-em-loc-3.webp"
+          "images/products/dt-yk70hq/dtnest-tre-em-loc.webp",
+          "images/products/dt-yk70hq/dtnest-tre-em-loc-2.webp",
+          "images/products/dt-yk70hq/dtnest-tre-em-loc-3.webp"
         ]
       }
     ]
@@ -553,14 +553,14 @@
         "so_luong_ton": 145,
         "thu_tu": 1,
         "hinh_anh": [
-          "images/products/okinawa-thach-3vi.webp",
-          "images/products/okinawa-thach-3vi-2.webp",
-          "images/products/okinawa-thach-3vi-3.webp",
-          "images/products/okinawa-thach-3vi-4.webp",
-          "images/products/okinawa-thach-3vi-5.webp",
-          "images/products/okinawa-thach-3vi-6.webp",
-          "images/products/okinawa-thach-3vi-7.webp",
-          "images/products/okinawa-thach-3vi-8.webp"
+          "images/products/ttrn500/okinawa-thach-3vi.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-2.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-3.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-4.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-5.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-6.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-7.webp",
+          "images/products/ttrn500/okinawa-thach-3vi-8.webp"
         ]
       },
       {
@@ -570,11 +570,11 @@
         "so_luong_ton": 110,
         "thu_tu": 2,
         "hinh_anh": [
-          "images/products/okinawa-thach-4vi.webp",
-          "images/products/okinawa-thach-4vi-2.webp",
-          "images/products/okinawa-thach-4vi-3.webp",
-          "images/products/okinawa-thach-4vi-4.webp",
-          "images/products/okinawa-thach-4vi-5.webp"
+          "images/products/ttrn1000/okinawa-thach-4vi.webp",
+          "images/products/ttrn1000/okinawa-thach-4vi-2.webp",
+          "images/products/ttrn1000/okinawa-thach-4vi-3.webp",
+          "images/products/ttrn1000/okinawa-thach-4vi-4.webp",
+          "images/products/ttrn1000/okinawa-thach-4vi-5.webp"
         ]
       }
     ]
@@ -710,7 +710,7 @@
         "so_luong_ton": 80,
         "thu_tu": 0,
         "hinh_anh": [
-          "images/products/okinawa-thach-4vi.webp"
+          "images/products/bjvd/okinawa-thach-4vi.webp"
         ]
       },
       {
@@ -720,7 +720,7 @@
         "so_luong_ton": 75,
         "thu_tu": 1,
         "hinh_anh": [
-          "images/products/okinawa-thach-3vi.webp"
+          "images/products/bjvdl/okinawa-thach-3vi.webp"
         ]
       },
       {
@@ -730,7 +730,7 @@
         "so_luong_ton": 78,
         "thu_tu": 2,
         "hinh_anh": [
-          "images/products/okinawa-thach-4vi.webp"
+          "images/products/bjvx/okinawa-thach-4vi.webp"
         ]
       },
       {
@@ -740,7 +740,7 @@
         "so_luong_ton": 70,
         "thu_tu": 3,
         "hinh_anh": [
-          "images/products/okinawa-thach-3vi.webp"
+          "images/products/bjvv/okinawa-thach-3vi.webp"
         ]
       },
       {
@@ -750,7 +750,7 @@
         "so_luong_ton": 68,
         "thu_tu": 4,
         "hinh_anh": [
-          "images/products/okinawa-thach-4vi.webp"
+          "images/products/bjvvq/okinawa-thach-4vi.webp"
         ]
       }
     ]
@@ -773,12 +773,12 @@
         "so_luong_ton": 90,
         "thu_tu": 0,
         "hinh_anh": [
-          "images/products/khasea-rong-nho.webp",
-          "images/products/khasea-rong-nho-2.webp",
-          "images/products/khasea-rong-nho-3.webp",
-          "images/products/khasea-rong-nho-4.webp",
-          "images/products/khasea-rong-nho-5.webp",
-          "images/products/khasea-rong-nho-6.webp"
+          "images/products/ks-rn100/khasea-rong-nho.webp",
+          "images/products/ks-rn100/khasea-rong-nho-2.webp",
+          "images/products/ks-rn100/khasea-rong-nho-3.webp",
+          "images/products/ks-rn100/khasea-rong-nho-4.webp",
+          "images/products/ks-rn100/khasea-rong-nho-5.webp",
+          "images/products/ks-rn100/khasea-rong-nho-6.webp"
         ]
       }
     ]
