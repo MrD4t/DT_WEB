@@ -19,6 +19,7 @@ export const LoginPage: React.FC = () => {
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const otpInputRef = useRef<HTMLInputElement | null>(null);
 
   const isPhoneValid = /^0[0-9]{9}$/.test(phone);
@@ -71,6 +72,18 @@ export const LoginPage: React.FC = () => {
     const cleaned = raw.replace(/[^0-9]/g, '').slice(0, 10);
     setPhone(cleaned);
     if (error) setError('');
+  };
+
+  const handleResetPhone = () => {
+    if (busy) return;
+    setOtpSent(false);
+    setOtp('');
+    setCooldown(0);
+    setError('');
+    window.setTimeout(() => {
+      phoneInputRef.current?.focus();
+      phoneInputRef.current?.select();
+    }, 40);
   };
 
   const sendOtpCode = async () => {
@@ -154,14 +167,27 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={handleVerifySubmit} className="mt-6 space-y-4" noValidate>
           <div>
-            <label
-              htmlFor="login-phone-input"
-              className="mb-1.5 block text-xs font-semibold text-stone-700"
-            >
-              Số điện thoại
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="login-phone-input"
+                className="text-xs font-semibold text-stone-700"
+              >
+                Số điện thoại
+              </label>
+              {otpSent && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleResetPhone}
+                  className="text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Đổi số điện thoại
+                </button>
+              )}
+            </div>
             <div className="flex gap-2">
               <input
+                ref={phoneInputRef}
                 id="login-phone-input"
                 type="tel"
                 required
