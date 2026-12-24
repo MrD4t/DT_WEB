@@ -102,7 +102,7 @@ export const LoginPage: React.FC = () => {
       }
       setOtp('');
       setOtpSent(true);
-      setCooldown(60);
+      setCooldown(30);
       window.setTimeout(() => otpInputRef.current?.focus(), 40);
     } finally {
       setSendingOtp(false);
