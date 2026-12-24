@@ -85,7 +85,7 @@ export const LoginPage: React.FC = () => {
     window.setTimeout(() => {
       phoneInputRef.current?.focus();
       phoneInputRef.current?.select();
-    }, 40);
+    }, 0);
   };
 
   const sendOtpCode = async () => {
@@ -190,7 +190,7 @@ export const LoginPage: React.FC = () => {
               {otpSent && (
                 <button
                   type="button"
-                  disabled={isPhoneLocked}
+                  disabled={busy}
                   onClick={handleResetPhone}
                   className="text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -207,7 +207,7 @@ export const LoginPage: React.FC = () => {
                 maxLength={10}
                 inputMode="numeric"
                 autoComplete="tel"
-                disabled={busy}
+                disabled={isPhoneLocked}
                 value={phone}
                 onChange={(e) => handlePhoneChange(e.target.value)}
                 onKeyDown={(e) => {
