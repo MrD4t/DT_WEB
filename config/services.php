@@ -32,6 +32,7 @@ return [
         'url' => env('OTP_URL', 'https://besieuthidt.io.vn/sign-in'),
         'send_field' => env('OTP_SEND_SUCCESS_FIELD', 'success'),
         'verify_field' => env('OTP_VERIFY_SUCCESS_FIELD', 'success'),
+        'test_mode' => filter_var(env('OTP_TEST_MODE', env('otp_test_mode', false)), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'zalo_bot' => [

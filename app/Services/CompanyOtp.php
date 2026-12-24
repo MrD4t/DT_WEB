@@ -5,14 +5,20 @@ namespace App\Services;
 use App\Services\Zalo\ZaloBotClient;
 use App\Services\Zalo\ZaloOtpService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 class CompanyOtp
 {
+    public static function isTestMode(): bool
+    {
+        return (bool) config('services.otp.test_mode', false);
+    }
+
     public static function isEnabled(?string $rawUrl = null): bool
     {
-        if ($rawUrl === null && ZaloBotClient::isEnabled()) {
+        if ($rawUrl === null && (ZaloBotClient::isEnabled() || self::isTestMode())) {
             return true;
         }
 
@@ -24,15 +30,28 @@ class CompanyOtp
         return app()->environment(['local', 'testing']) && str_starts_with($url, 'http://');
     }
 
-    public function send(string $phone): void
+    public function send(string $phone): ?string
     {
         if (ZaloBotClient::isEnabled()) {
-            app(ZaloOtpService::class)->send($phone);
+            $result = app(ZaloOtpService::class)->send($phone);
 
-            return;
+            return self::isTestMode() && isset($result['testOtp']) ? (string) $result['testOtp'] : null;
+        }
+
+        if (self::isTestMode()) {
+            $code = (string) random_int(100_000, 999_999);
+            Cache::put(
+                $this->testOtpCacheKey($phone),
+                hash_hmac('sha256', "{$phone}:{$code}", (string) config('app.key')),
+                now()->addMinutes(5)
+            );
+
+            return $code;
         }
 
         $this->post('/create-otp', ['numberPhone' => $phone], 'send_field');
+
+        return null;
     }
 
     public function verify(string $phone, string $code): void
@@ -43,7 +62,24 @@ class CompanyOtp
             return;
         }
 
+        if (self::isTestMode()) {
+            $cacheKey = $this->testOtpCacheKey($phone);
+            $expected = Cache::get($cacheKey);
+            $actual = hash_hmac('sha256', "{$phone}:{$code}", (string) config('app.key'));
+            if (! is_string($expected) || ! hash_equals($expected, $actual)) {
+                throw ValidationException::withMessages(['code' => 'Mã không đúng hoặc đã hết hạn.']);
+            }
+            Cache::forget($cacheKey);
+
+            return;
+        }
+
         $this->post('', ['numberPhone' => $phone, 'otp' => $code], 'verify_field');
+    }
+
+    private function testOtpCacheKey(string $phone): string
+    {
+        return 'company-otp-test:'.hash('sha256', $phone);
     }
 
     private function post(string $path, array $payload, string $field): void

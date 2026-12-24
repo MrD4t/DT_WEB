@@ -96,12 +96,18 @@ class ZaloOtpService
             abort(503, 'Chưa gửi được OTP qua Zalo. Vui lòng thử lại sau.');
         }
 
-        return [
+        $result = [
             'success' => true,
             'message' => 'Đã gửi mã OTP qua Zalo.',
             'expiresIn' => $ttlSeconds,
             'usedFallbackChat' => $usedFallbackChat,
         ];
+
+        if ((bool) config('services.otp.test_mode', false)) {
+            $result['testOtp'] = $otpCode;
+        }
+
+        return $result;
     }
 
     /**

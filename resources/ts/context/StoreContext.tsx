@@ -21,6 +21,7 @@ type Result = {
   order?: OrderDetail;
   maSanPham?: number;
   receipt?: StockImportReceipt;
+  testOtp?: string;
 };
 type Checkout = { ten_nguoi_nhan: string; so_dien_thoai_nhan: string; dia_chi_giao: string; ghi_chu?: string };
 type ImportStock = {

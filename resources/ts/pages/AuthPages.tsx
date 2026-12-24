@@ -19,6 +19,7 @@ export const LoginPage: React.FC = () => {
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
+  const [testOtp, setTestOtp] = useState('');
   const otpInputRef = useRef<HTMLInputElement | null>(null);
 
   const isPhoneValid = /^0[0-9]{9}$/.test(phone);
@@ -72,6 +73,7 @@ export const LoginPage: React.FC = () => {
     if (otpSent && cleaned !== phone) {
       setOtpSent(false);
       setOtp('');
+      setTestOtp('');
       setCooldown(0);
     }
   };
@@ -79,6 +81,7 @@ export const LoginPage: React.FC = () => {
   const sendOtpCode = async () => {
     if (busy || cooldown > 0) return;
     setError('');
+    setTestOtp('');
     if (!isPhoneValid) {
       setError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.');
       return;
@@ -91,6 +94,7 @@ export const LoginPage: React.FC = () => {
         return;
       }
       setOtp('');
+      setTestOtp(res.testOtp ?? '');
       setOtpSent(true);
       setCooldown(30);
       window.setTimeout(() => otpInputRef.current?.focus(), 40);
@@ -145,6 +149,15 @@ export const LoginPage: React.FC = () => {
             Nhập số điện thoại để nhận mã xác thực OTP
           </p>
         </div>
+
+        {testOtp && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+          >
+            otp: {testOtp}
+          </div>
+        )}
 
         {error && (
           <div

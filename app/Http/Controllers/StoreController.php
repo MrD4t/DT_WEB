@@ -122,7 +122,7 @@ class StoreController extends Controller
             429, 'Vui lòng đợi 30 giây trước khi gửi lại mã.');
         RateLimiter::hit($key, 30);
         RateLimiter::hit($ipKey, 30);
-        $this->otp->send($phone);
+        $testOtp = $this->otp->send($phone);
 
         // Only the provider knows the OTP. Bind its challenge to this browser.
         $token = Str::random(64);
@@ -134,7 +134,7 @@ class StoreController extends Controller
         ]], ['so_dien_thoai']);
         $r->session()->put('store.otp_token', $token);
 
-        return [];
+        return $testOtp !== null ? ['testOtp' => $testOtp] : [];
     }
 
     private function verifyOtp(Request $r): array
