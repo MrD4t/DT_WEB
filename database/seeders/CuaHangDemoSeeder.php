@@ -22,10 +22,6 @@ class CuaHangDemoSeeder extends Seeder
             $this->call(DanhMucDayDuSeeder::class);
             $items = DB::table('quy_cach as q')->join('san_pham as s', 's.ma_san_pham', '=', 'q.ma_san_pham')
                 ->select('q.*', 's.ten_san_pham')->get()->keyBy('sku');
-            if (! DB::table('don_hang')->where('ma_tra_cuu', 'DTDEMO001')->exists()) {
-                DB::table('san_pham')->where('ma_san_pham', $items['DT-YT800']->ma_san_pham)
-                    ->where('slug', 'dtnest-yen-tuoi-tho-800g')->update(['hien_thi' => 0]);
-            }
             $this->admins();
             $this->banners();
             $this->promotions($items);
