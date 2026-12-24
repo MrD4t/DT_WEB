@@ -30,7 +30,7 @@
           "so_luong_ton": 60,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/kn-ydp70/01.jpg"
+            "images/products/kn-ydp70/01.webp"
           ]
         },
         {
@@ -41,7 +41,7 @@
           "so_luong_ton": 12,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/kn-ydp70hq/01.jpg"
+            "images/products/kn-ydp70hq/01.webp"
           ]
         }
       ]
@@ -65,7 +65,7 @@
           "so_luong_ton": 45,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/kn-ykt70/01.jpg"
+            "images/products/kn-ykt70/01.webp"
           ]
         }
       ]
@@ -89,7 +89,7 @@
           "so_luong_ton": 45,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/kn-ykc70/01.jpg"
+            "images/products/kn-ykc70/01.webp"
           ]
         }
       ]
@@ -113,8 +113,8 @@
           "so_luong_ton": 60,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-ydp70/01.jpg",
-            "images/products/dt-ydp70/02.jpg"
+            "images/products/dt-ydp70/01.webp",
+            "images/products/dt-ydp70/02.webp"
           ]
         },
         {
@@ -125,7 +125,7 @@
           "so_luong_ton": 12,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-ydp70hq/01.jpg"
+            "images/products/dt-ydp70hq/01.webp"
           ]
         }
       ]
@@ -149,7 +149,7 @@
           "so_luong_ton": 50,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-yk70/01.jpg"
+            "images/products/dt-yk70/01.webp"
           ]
         }
       ]
@@ -173,8 +173,8 @@
           "so_luong_ton": 60,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-ykd70/01.jpg",
-            "images/products/dt-ykd70/02.jpg"
+            "images/products/dt-ykd70/01.webp",
+            "images/products/dt-ykd70/02.webp"
           ]
         },
         {
@@ -185,7 +185,7 @@
           "so_luong_ton": 12,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-ykd70hq/01.jpg"
+            "images/products/dt-ykd70hq/01.webp"
           ]
         }
       ]
@@ -209,7 +209,7 @@
           "so_luong_ton": 40,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-stk70/01.jpg"
+            "images/products/dt-stk70/01.webp"
           ]
         }
       ]
@@ -233,7 +233,7 @@
           "so_luong_ton": 60,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-rt100/01.jpg"
+            "images/products/dt-rt100/01.webp"
           ]
         }
       ]
@@ -257,8 +257,8 @@
           "so_luong_ton": 30,
           "hien_thi": 1,
           "hinh_anh": [
-            "images/products/dt-rh240/01.jpg",
-            "images/products/dt-rh240/02.jpg"
+            "images/products/dt-rh240/01.webp",
+            "images/products/dt-rh240/02.webp"
           ]
         }
       ]
