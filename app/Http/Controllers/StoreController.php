@@ -2,6 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CapNhatTrangThaiRequest;
+use App\Http\Requests\DatHangRequest;
+use App\Http\Requests\TraCuuDonHangRequest;
+use App\Models\QuanTriVien;
+use App\Services\AdminSession;
+use App\Services\CompanyOtp;
 use App\Services\StoreCatalog;
 use App\Services\StoreOrders;
 use App\Services\StoreSnapshot;
@@ -12,12 +18,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class StoreController extends Controller
 {
-    public function __construct(private StoreSnapshot $snapshot, private StoreOrders $orders, private StoreCatalog $catalog) {}
+    public function __construct(private StoreSnapshot $snapshot, private StoreOrders $orders, private StoreCatalog $catalog, private CompanyOtp $otp) {}
 
     public function index(Request $r): JsonResponse
     {
@@ -29,7 +34,7 @@ class StoreController extends Controller
         $r->validate(['action' => 'required|string', 'payload' => 'present|array']);
         $action = $r->string('action')->toString();
         $r->replace($r->input('payload'));
-        if (! in_array($action, ['admin_login', 'otp_request', 'otp_verify', 'logout_admin', 'logout_customer', 'checkout', 'lookup', 'profile', 'review'], true)) {
+        if (! in_array($action, ['admin_login', 'otp_request', 'otp_verify', 'logout_admin', 'logout_customer', 'checkout', 'lookup', 'profile', 'review', 'review_delete'], true)) {
             abort_unless($this->snapshot->admin($r), 401, 'Vui lòng đăng nhập quản trị.');
         }
         if (in_array($action, ['profile', 'review'], true)) {
@@ -43,10 +48,11 @@ class StoreController extends Controller
                 'logout_customer' => $this->logout($r, 'customer_id'),
                 'otp_request' => $this->requestOtp($r),
                 'otp_verify' => $this->verifyOtp($r),
-                'checkout' => $this->checkout($r),
-                'lookup' => $this->lookup($r),
+                'checkout' => ['order' => $this->orders->checkout(app(DatHangRequest::class))],
+                'lookup' => ['order' => $this->orders->lookup(app(TraCuuDonHangRequest::class))],
                 'profile' => $this->profile($r),
                 'review' => $this->review($r),
+                'review_delete' => $this->deleteReview($r),
                 'category_save' => $this->catalog->category($r),
                 'category_delete' => $this->remove('danh_muc', 'ma_danh_muc', $r->integer('id')),
                 'product_save' => $this->catalog->product($r),
@@ -84,56 +90,71 @@ class StoreController extends Controller
         $data = $r->validate(['username' => 'required|string|max:100', 'password' => 'required|string|max:200']);
         $key = 'store-login:'.$r->ip();
         abort_if(RateLimiter::tooManyAttempts($key, 10), 429, 'Đăng nhập quá nhiều lần. Vui lòng thử lại sau một phút.');
-        $admin = DB::table('quan_tri_vien')->where('ten_dang_nhap', $data['username'])->where('dang_hoat_dong', 1)->first();
+        $admin = QuanTriVien::where('ten_dang_nhap', $data['username'])->where('dang_hoat_dong', 1)->first();
         if (! $admin || ! Hash::check($data['password'], $admin->mat_khau_bam)) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['username' => 'Tên đăng nhập hoặc mật khẩu không đúng.']);
         }
         RateLimiter::clear($key);
-        $r->session()->regenerate();
-        $r->session()->put('store.admin_id', $admin->ma_quan_tri_vien);
+        AdminSession::start($r, $admin);
 
         return [];
     }
 
     private function logout(Request $r, string $key): array
     {
-        $r->session()->forget('store.'.$key);
-        $r->session()->regenerate();
+        if ($key === 'admin_id') {
+            AdminSession::end($r);
+        } else {
+            $r->session()->forget(['store.'.$key, 'store.otp_token']);
+            $r->session()->regenerate(true);
+        }
 
         return [];
     }
 
     private function requestOtp(Request $r): array
     {
-        // This local demonstration does not send SMS or accept a universal OTP.
-        abort_unless(app()->environment(['local', 'testing']), 503, 'Kênh SMS chưa được cấu hình.');
-        $data = $r->validate(['phone' => ['required', 'regex:/^0[0-9]{9}$/']]);
-        $key = 'store-otp:'.$r->ip().':'.$data['phone'];
-        abort_if(RateLimiter::tooManyAttempts($key, 1), 429, 'Vui lòng đợi 60 giây trước khi gửi lại mã.');
+        $phone = $r->validate(['phone' => ['required', 'string', 'regex:/^0[0-9]{9}$/']])['phone'];
+        $key = 'otp-phone:'.hash('sha256', $phone);
+        $ipKey = 'otp-ip:'.$r->ip();
+        abort_if(RateLimiter::tooManyAttempts($key, 1) || RateLimiter::tooManyAttempts($ipKey, 5),
+            429, 'Vui lòng đợi 60 giây trước khi gửi lại mã.');
         RateLimiter::hit($key, 60);
-        $code = (string) random_int(100000, 999999);
-        DB::table('xac_thuc_otp')->updateOrInsert(['so_dien_thoai' => $data['phone']], [
-            'ma_yeu_cau' => (string) Str::uuid(), 'ma_otp_hmac' => hash_hmac('sha256', $code, config('app.key')),
-            'tao_luc' => time(), 'het_han_luc' => time() + 300, 'so_lan_thu' => 0, 'da_dung_luc' => null,
-        ]);
+        RateLimiter::hit($ipKey, 60);
+        $this->otp->send($phone);
 
-        return ['otpDemo' => $code];
+        // Only the provider knows the OTP. Bind its challenge to this browser.
+        $token = Str::random(64);
+        $now = time();
+        DB::table('xac_thuc_otp')->upsert([[
+            'so_dien_thoai' => $phone, 'ma_yeu_cau' => (string) Str::uuid(),
+            'ma_otp_hmac' => hash_hmac('sha256', $token, config('app.key')),
+            'tao_luc' => $now, 'het_han_luc' => $now + 300, 'so_lan_thu' => 0, 'da_dung_luc' => null,
+        ]], ['so_dien_thoai']);
+        $r->session()->put('store.otp_token', $token);
+
+        return [];
     }
 
     private function verifyOtp(Request $r): array
     {
-        $data = $r->validate(['phone' => ['required', 'regex:/^0[0-9]{9}$/'], 'code' => ['required', 'regex:/^[0-9]{6}$/']]);
-        $customerId = DB::transaction(function () use ($data) {
-            $otp = DB::table('xac_thuc_otp')->where('so_dien_thoai', $data['phone'])->lockForUpdate()->first();
-            if (! $otp || $otp->da_dung_luc !== null || $otp->het_han_luc <= time() || $otp->so_lan_thu >= 5) {
+        $data = $r->validate(['phone' => ['required', 'string', 'regex:/^0[0-9]{9}$/'], 'code' => ['required', 'regex:/^[0-9]{6}$/']]);
+        $token = $r->session()->get('store.otp_token');
+        $challenge = DB::table('xac_thuc_otp')->where('so_dien_thoai', $data['phone'])
+            ->where('ma_otp_hmac', hash_hmac('sha256', (string) $token, config('app.key')))
+            ->whereNull('da_dung_luc');
+        $attempt = (clone $challenge)->where('het_han_luc', '>', time())->where('so_lan_thu', '<', 5);
+        if (! $token || ! $attempt->increment('so_lan_thu')) {
+            throw ValidationException::withMessages(['code' => 'Mã đã dùng, hết hạn hoặc vượt số lần thử.']);
+        }
+
+        $this->otp->verify($data['phone'], (string) $data['code']);
+        $customerId = DB::transaction(function () use ($data, $challenge) {
+            $now = time();
+            if (! $challenge->where('het_han_luc', '>', $now)->update(['da_dung_luc' => $now])) {
                 return null;
             }
-            DB::table('xac_thuc_otp')->where('so_dien_thoai', $data['phone'])->increment('so_lan_thu');
-            if (! hash_equals($otp->ma_otp_hmac, hash_hmac('sha256', $data['code'], config('app.key')))) {
-                return null;
-            }
-            DB::table('xac_thuc_otp')->where('so_dien_thoai', $data['phone'])->update(['da_dung_luc' => time()]);
             $customer = DB::table('khach_hang')->where('so_dien_thoai', $data['phone'])->first();
             if ($customer) {
                 DB::table('khach_hang')->where('ma_khach_hang', $customer->ma_khach_hang)->update(['xac_minh_so_dien_thoai_luc' => now()]);
@@ -147,44 +168,11 @@ class StoreController extends Controller
         if (! $customerId) {
             throw ValidationException::withMessages(['code' => 'Mã không đúng, đã dùng, hết hạn hoặc vượt số lần thử.']);
         }
-        $r->session()->regenerate();
+        $r->session()->forget('store.otp_token');
+        $r->session()->regenerate(true);
         $r->session()->put('store.customer_id', $customerId);
 
         return [];
-    }
-
-    private function checkout(Request $r): array
-    {
-        $data = $r->validate(['ten_nguoi_nhan' => 'required|string|min:2|max:80',
-            'so_dien_thoai_nhan' => ['required', 'regex:/^0[0-9]{9}$/'], 'dia_chi_giao' => 'required|string|min:10|max:255',
-            'ghi_chu' => 'nullable|string|max:2000', 'cart' => 'required|array|min:1|max:50',
-            'cart.*.ma_quy_cach' => 'required|integer|distinct', 'cart.*.so_luong' => 'required|integer|min:1|max:10000']);
-        $order = $this->orders->place($data, $this->snapshot->customer($r)?->ma_khach_hang);
-        $this->rememberOrder($r, $order->ma_don_hang);
-
-        return ['order' => $order];
-    }
-
-    private function lookup(Request $r): array
-    {
-        $data = $r->validate(['code' => 'required|string|max:64', 'phone' => ['required', 'regex:/^0[0-9]{9}$/']]);
-        $order = DB::table('don_hang')->where('ma_tra_cuu', $data['code'])->where('so_dien_thoai_nhan', $data['phone'])->first();
-        abort_unless($order, 404, 'Mã đơn và số điện thoại không khớp.');
-        $this->rememberOrder($r, $order->ma_don_hang);
-
-        return ['order' => $order];
-    }
-
-    private function rememberOrder(Request $r, int $id): void
-    {
-        if ($r->session()->hasAny(['store.customer_id', 'store.admin_id'])) {
-            return;
-        }
-
-        // The old guest_order_ids also contained account orders. Never reuse that list.
-        $r->session()->put('store.guest_orders', array_slice(array_values(array_unique([
-            ...$r->session()->get('store.guest_orders', []), $id,
-        ])), -20));
     }
 
     private function profile(Request $r): array
@@ -205,11 +193,23 @@ class StoreController extends Controller
         return [];
     }
 
+    private function deleteReview(Request $request): array
+    {
+        $data = $request->validate(['id' => 'required|integer|min:1']);
+        $count = DB::table('danh_gia_san_pham')
+            ->where('ma_danh_gia', $data['id'])
+            ->where('ma_khach_hang', $this->snapshot->customer($request)->ma_khach_hang)
+            ->delete();
+        abort_unless($count, 404, 'Không tìm thấy đánh giá của bạn.');
+
+        return [];
+    }
+
     private function orderStatus(Request $r): array
     {
-        $data = $r->validate(['id' => 'required|integer|exists:don_hang,ma_don_hang',
-            'status' => ['required', Rule::in(array_keys(StoreOrders::TRANSITIONS))], 'reason' => 'nullable|string|max:2000']);
-        $this->orders->transition($data['id'], $data['status'], $data['reason'] ?? null);
+        $r->validate(['id' => 'required|integer|min:1']);
+        $request = app(CapNhatTrangThaiRequest::class);
+        $this->orders->transition($r->integer('id'), $request->validated('status'), $request->validated('reason'), $request->boolean('da_nhan_du_hang_con_ban_duoc'));
 
         return [];
     }

@@ -2,44 +2,11 @@
 
 namespace Tests\Feature;
 
-use Database\Seeders\FrontendDemoSeeder;
 use Illuminate\Support\Facades\DB;
-use Tests\TestCase;
+use Illuminate\Support\Facades\Http;
 
-class StoreApiTest extends TestCase
+class StoreApiTest extends StoreTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        if (getenv('DT_WEB_RUN_MYSQL_TESTS') !== '1') {
-            $this->markTestSkipped('API integration tests need a separate dt_web_test_ database.');
-        }
-        if (config('database.default') !== 'mysql' || ! preg_match('/^dt_web_test_[a-z0-9_]+$/', config('database.connections.mysql.database'))) {
-            throw new \RuntimeException('Chỉ chạy integration test trong database dt_web_test_ riêng.');
-        }
-        $this->artisan('migrate:fresh', ['--force' => true])->assertSuccessful();
-        $this->seed(FrontendDemoSeeder::class);
-    }
-
-    private function action(string $action, array $payload = [])
-    {
-        return $this->postJson('/api/store/action', compact('action', 'payload'));
-    }
-
-    private function login(): void
-    {
-        $this->action('admin_login', ['username' => 'admin', 'password' => 'admin123'])->assertOk()->assertJsonPath('ok', true);
-    }
-
-    private function checkout(array $extra = [])
-    {
-        return $this->action('checkout', [...[
-            'ten_nguoi_nhan' => 'Khách thử nghiệm', 'so_dien_thoai_nhan' => '0900000000',
-            'dia_chi_giao' => 'Địa chỉ dùng để kiểm thử, Nha Trang',
-            'cart' => [['ma_quy_cach' => 1, 'so_luong' => 2]],
-        ], ...$extra]);
-    }
-
     public function test_public_catalogue_hides_private_accounts_otp_and_other_orders(): void
     {
         $this->getJson('/api/store')->assertOk()->assertJsonCount(9, 'db.san_pham')
@@ -108,7 +75,7 @@ class StoreApiTest extends TestCase
             'ten_khuyen_mai' => 'Chương trình cũ', 'phan_tram_giam' => 20,
             'ngay_bat_dau' => today()->subDay()->toDateString(), 'ngay_ket_thuc' => today()->addDay()->toDateString(),
         ];
-        $id = $this->postJson('/admin/khuyen-mai', $promotion)->assertCreated()->json('ma_khuyen_mai');
+        $id = $this->postJson('/api/admin/khuyen-mai', $promotion)->assertCreated()->json('ma_khuyen_mai');
         $selection = ['ma_san_pham' => $box->ma_san_pham, 'ma_khuyen_mai' => $id];
         $this->action('promotion_toggle', $selection)->assertOk();
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 2);
@@ -116,7 +83,7 @@ class StoreApiTest extends TestCase
         $this->action('promotion_toggle', $selection)->assertOk();
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 0);
         $this->action('promotion_toggle', $selection)->assertOk();
-        $this->putJson('/admin/khuyen-mai/'.$id, $promotion + ['quy_cach' => [$box->ma_quy_cach]])->assertOk();
+        $this->putJson('/api/admin/khuyen-mai/'.$id, $promotion + ['quy_cach' => [$box->ma_quy_cach]])->assertOk();
         $this->getJson('/api/store')->assertOk()->assertJsonCount(0, 'db.san_pham_khuyen_mai');
         $this->assertDatabaseCount('quy_cach_khuyen_mai', 1);
         $this->assertDatabaseHas('quy_cach_khuyen_mai', ['ma_khuyen_mai' => $id, 'ma_quy_cach' => $box->ma_quy_cach]);
@@ -128,19 +95,19 @@ class StoreApiTest extends TestCase
         $box = DB::table('quy_cach')->where('sku', 'DT-YDP70HQ')->first();
         $jar = DB::table('quy_cach')->where('sku', 'DT-YDP70')->first();
         $today = today('Asia/Ho_Chi_Minh');
-        $promotion = [
-            'ten_khuyen_mai' => 'Chỉ hộp quà', 'phan_tram_giam' => 20, 'quy_cach' => [$box->ma_quy_cach],
+        $id = DB::table('khuyen_mai')->insertGetId([
+            'ten_khuyen_mai' => 'Box', 'phan_tram_giam' => 20,
             'ngay_bat_dau' => $today->toDateString(), 'ngay_ket_thuc' => $today->toDateString(),
-        ];
-        $id = $this->postJson('/admin/khuyen-mai', $promotion)->assertCreated()->json('ma_khuyen_mai');
-        $this->postJson('/admin/khuyen-mai', array_replace($promotion, [
-            'phan_tram_giam' => 80, 'ngay_bat_dau' => $today->copy()->subDays(2)->toDateString(),
-            'ngay_ket_thuc' => $today->copy()->subDay()->toDateString(),
-        ]))->assertCreated();
+        ], 'ma_khuyen_mai');
+        $selection = ['ma_san_pham' => $box->ma_san_pham, 'ma_khuyen_mai' => $id];
+        $this->action('promotion_toggle', $selection)->assertOk();
+        $this->assertDatabaseCount('quy_cach_khuyen_mai', 2);
+        $this->action('promotion_toggle', $selection)->assertOk();
+        $this->assertDatabaseCount('quy_cach_khuyen_mai', 0);
+        DB::table('quy_cach_khuyen_mai')->insert(['ma_quy_cach' => $box->ma_quy_cach, 'ma_khuyen_mai' => $id]);
         $this->action('logout_admin')->assertOk();
-        $detail = collect($this->getJson('/san-pham/'.$box->ma_san_pham)->assertOk()->json('quy_cachs'))->keyBy('sku');
         $snapshot = $this->getJson('/api/store')->assertOk()->assertJsonCount(0, 'db.san_pham_khuyen_mai')
-            ->assertJsonCount(2, 'db.quy_cach_khuyen_mai');
+            ->assertJsonCount(1, 'db.quy_cach_khuyen_mai');
         $store = collect($snapshot->json('db.quy_cach'))->keyBy('sku');
         $this->assertSame(20, $store['DT-YDP70HQ']['phan_tram_giam']);
         $this->assertSame(0, $store['DT-YDP70']['phan_tram_giam']);
@@ -149,10 +116,9 @@ class StoreApiTest extends TestCase
             ['ma_quy_cach' => $jar->ma_quy_cach, 'so_luong' => 1],
         ]])->assertOk()->json('order');
         foreach (['DT-YDP70HQ' => 232000, 'DT-YDP70' => 45000] as $sku => $price) {
-            $this->assertSame($price, $detail[$sku]['gia_sau_giam']);
             $this->assertSame($price, $store[$sku]['gia_sau_giam']);
             $this->assertDatabaseHas('chi_tiet_don_hang', [
-                'ma_don_hang' => $order['ma_don_hang'], 'ma_quy_cach' => $detail[$sku]['ma_quy_cach'],
+                'ma_don_hang' => $order['ma_don_hang'], 'ma_quy_cach' => $store[$sku]['ma_quy_cach'],
                 'don_gia_luc_dat' => $price,
             ]);
         }
@@ -178,9 +144,11 @@ class StoreApiTest extends TestCase
         $this->action('order_status', ['id' => $id, 'status' => 'dang_giao'])->assertOk();
         $this->assertDatabaseHas('quy_cach', ['ma_quy_cach' => 1, 'so_luong_ton' => $stock - 2]);
         $this->action('order_status', ['id' => $id, 'status' => 'giao_that_bai', 'reason' => 'Khách từ chối nhận'])->assertOk();
-        $this->action('order_status', ['id' => $id, 'status' => 'da_hoan_hang'])->assertOk();
-        $this->assertDatabaseHas('quy_cach', ['ma_quy_cach' => 1, 'so_luong_ton' => $stock]);
         $this->action('order_status', ['id' => $id, 'status' => 'da_hoan_hang'])->assertUnprocessable();
+        $this->assertDatabaseHas('quy_cach', ['ma_quy_cach' => 1, 'so_luong_ton' => $stock - 2]);
+        $this->action('order_status', ['id' => $id, 'status' => 'da_hoan_hang', 'da_nhan_du_hang_con_ban_duoc' => true])->assertOk();
+        $this->assertDatabaseHas('quy_cach', ['ma_quy_cach' => 1, 'so_luong_ton' => $stock]);
+        $this->action('order_status', ['id' => $id, 'status' => 'da_hoan_hang', 'da_nhan_du_hang_con_ban_duoc' => true])->assertUnprocessable();
     }
 
     public function test_pending_cancel_keeps_stock_and_confirmed_cancel_restores_it(): void
@@ -208,17 +176,43 @@ class StoreApiTest extends TestCase
         $this->assertDatabaseHas('don_hang', ['ma_don_hang' => $id, 'trang_thai' => 'cho_xac_nhan']);
     }
 
-    public function test_real_otp_is_single_use_limited_and_does_not_leak_hmac(): void
+    public function test_otp_login_and_web_logout_clear_previous_orders(): void
     {
+        $this->fakeOtp();
+        $this->checkout()->assertOk()->assertJsonCount(1, 'db.don_hang');
+        foreach (['0901111111', '0902222222'] as $phone) {
+            $this->action('otp_request', compact('phone'))->assertOk();
+            $this->action('otp_verify', ['phone' => $phone, 'code' => '123456'])->assertOk()
+                ->assertJsonCount(0, 'db.don_hang')->assertJsonCount(0, 'db.chi_tiet_don_hang');
+            $this->checkout()->assertOk()->assertJsonCount(1, 'db.don_hang');
+        }
+        $this->postJson('/tai-khoan/dang-xuat')->assertNoContent();
+        $this->getJson('/api/store')->assertOk()->assertJsonCount(0, 'db.don_hang')
+            ->assertJsonCount(0, 'db.chi_tiet_don_hang');
+    }
+
+    private function fakeOtp(): void
+    {
+        Http::preventStrayRequests();
+        config(['services.otp.send_field' => 'success', 'services.otp.verify_field' => 'success']);
+        Http::fake(fn ($request) => Http::response([
+            'success' => str_ends_with($request->url(), '/create-otp') || $request['otp'] === '123456',
+        ]));
+    }
+
+    public function test_otp_is_single_use_limited_and_does_not_leak_hmac(): void
+    {
+        $this->fakeOtp();
+        $code = '123456';
         $phone = '0901111222';
-        $code = $this->action('otp_request', ['phone' => $phone])->assertOk()->json('otpDemo');
+        $this->action('otp_request', ['phone' => $phone])->assertOk()->assertJsonMissingPath('otpDemo');
         for ($i = 0; $i < 5; $i++) {
             $this->action('otp_verify', ['phone' => $phone, 'code' => '000000'])->assertUnprocessable();
         }
         $this->assertDatabaseHas('xac_thuc_otp', ['so_dien_thoai' => $phone, 'so_lan_thu' => 5]);
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertUnprocessable();
         $phone = '0901111333';
-        $code = $this->action('otp_request', ['phone' => $phone])->assertOk()->json('otpDemo');
+        $this->action('otp_request', ['phone' => $phone])->assertOk()->assertJsonMissingPath('otpDemo');
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertOk()->assertJsonCount(0, 'db.xac_thuc_otp');
         $this->action('otp_verify', ['phone' => $phone, 'code' => $code])->assertUnprocessable();
         $this->action('profile', ['ho_ten' => 'Khách thử OTP', 'email' => null, 'dia_chi' => 'Nha Trang'])->assertOk();

@@ -38,6 +38,8 @@ class StoreCatalog
             'variants.*.thu_tu' => 'required|integer|min:0|max:1000', 'variants.*.gia_ban' => 'required|integer|min:1|max:1000000000',
             'variants.*.so_luong_ton' => 'required_without:variants.*.ma_quy_cach|integer|min:0|max:1000000', 'variants.*.hien_thi' => 'required|integer|in:0,1',
             'variants.*.imageUrls' => 'required|array|max:12', 'variants.*.imageUrls.*' => 'required|string|max:3000000',
+            'variants.*.promoIds' => 'sometimes|array',
+            'variants.*.promoIds.*' => 'integer|exists:khuyen_mai,ma_khuyen_mai',
             'promotionIds' => 'present|array', 'promotionIds.*' => 'integer|distinct|exists:khuyen_mai,ma_khuyen_mai',
             'extraCategoryIds' => 'present|array', 'extraCategoryIds.*' => 'integer|distinct|exists:danh_muc,ma_danh_muc',
         ]);
@@ -55,10 +57,12 @@ class StoreCatalog
             // Capture before edits: removing a SKU must not erase discounts on surviving SKUs.
             $previous = self::commonPromotions()->where('qc.ma_san_pham', $id)->pluck('ma_khuyen_mai');
             $kept = [];
+            $promotionsByVariant = [];
             foreach ($data['variants'] as $variant) {
                 $variantId = $variant['ma_quy_cach'] ?? null;
                 $images = $variant['imageUrls'];
-                unset($variant['ma_quy_cach'], $variant['imageUrls']);
+                $promoIds = $variant['promoIds'] ?? null;
+                unset($variant['ma_quy_cach'], $variant['imageUrls'], $variant['promoIds']);
                 $variant['ma_san_pham'] = $id;
                 $variant['sku'] = strtoupper(trim($variant['sku']));
                 if ($variantId) {
@@ -70,6 +74,9 @@ class StoreCatalog
                     $variantId = DB::table('quy_cach')->insertGetId($variant, 'ma_quy_cach');
                 }
                 $kept[] = $variantId;
+                if ($promoIds !== null) {
+                    $promotionsByVariant[$variantId] = array_unique($promoIds);
+                }
                 DB::table('anh_quy_cach')->where('ma_quy_cach', $variantId)->delete();
                 foreach ($images as $position => $path) {
                     DB::table('anh_quy_cach')->insert(['ma_quy_cach' => $variantId,
@@ -81,7 +88,19 @@ class StoreCatalog
                 throw ValidationException::withMessages(['variants' => 'Quy cách đã có đơn hàng chỉ được ẩn, không được xóa.']);
             }
             DB::table('quy_cach')->whereIn('ma_quy_cach', $removed)->delete();
-            $this->syncProductPromotions($id, $data['promotionIds'], $previous);
+            if ($promotionsByVariant === []) {
+                $this->syncProductPromotions($id, $data['promotionIds'], $previous);
+            } else {
+                // An explicit empty list clears this SKU only. Omitted SKUs keep their discounts.
+                foreach ($promotionsByVariant as $variantId => $ids) {
+                    DB::table('quy_cach_khuyen_mai')->where('ma_quy_cach', $variantId)->delete();
+                    foreach ($ids as $promotionId) {
+                        DB::table('quy_cach_khuyen_mai')->insert([
+                            'ma_quy_cach' => $variantId, 'ma_khuyen_mai' => $promotionId,
+                        ]);
+                    }
+                }
+            }
             DB::table('san_pham_danh_muc')->where('ma_san_pham', $id)->delete();
             foreach ($data['extraCategoryIds'] as $category) {
                 DB::table('san_pham_danh_muc')->insert(['ma_san_pham' => $id, 'ma_danh_muc' => $category]);
