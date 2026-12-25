@@ -169,8 +169,14 @@ if not defined TABLE_COUNT (
 )
 
 if "%TABLE_COUNT%"=="0" (
-    echo       Database dang trong - dang chay migrate va nap du lieu demo ^(CuaHangDemoSeeder^)...
-    php artisan migrate --seed --seeder=CuaHangDemoSeeder --force
+    if exist "database\backups\dt_web_connect_api_*.sql" (
+        echo       Database dang trong - dang nap backup day du ^(44 quy cach san pham^)...
+        php artisan db:import-backup
+        if not errorlevel 1 php artisan migrate --force
+    ) else (
+        echo       Database dang trong - dang chay migrate va nap du lieu demo ^(CuaHangDemoSeeder^)...
+        php artisan migrate --seed --seeder=CuaHangDemoSeeder --force
+    )
 ) else (
     echo       Database da co %TABLE_COUNT% bang - chi chay migrate bo sung ^(giu nguyen du lieu^)...
     php artisan migrate --force

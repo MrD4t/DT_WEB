@@ -249,3 +249,70 @@ Artisan::command('zalo:poll', function (ZaloBotClient $zalo, ZaloBotHandler $han
         }
     }
 })->purpose('Lắng nghe tin nhắn Zalo Bot qua Long-Polling (getUpdates) cho DT_WEB');
+
+Artisan::command('db:import-backup {--database= : Tên database đích (mặc định theo .env)}', function () {
+    $files = glob(database_path('backups/dt_web_connect_api_*.sql')) ?: [];
+    if ($files === []) {
+        $this->error('Không tìm thấy file backup nào trong database/backups/dt_web_connect_api_*.sql');
+
+        return 1;
+    }
+
+    rsort($files, SORT_NATURAL);
+    $file = $files[0];
+    $this->info('Đang nạp backup: '.basename($file));
+
+    $sql = file_get_contents($file);
+    if ($sql === false) {
+        $this->error('Không thể đọc file backup: '.$file);
+
+        return 1;
+    }
+
+    // Chuyển cú pháp CHECK regexp_like của MySQL 8 sang REGEXP để tương thích cả MySQL 8 và MariaDB
+    $sql = preg_replace("/regexp_like\(([^,]+),_utf8mb4('[^']*')\)/", '($1 REGEXP $2)', $sql);
+    $sql = str_replace('utf8mb4_0900_ai_ci', 'utf8mb4_unicode_520_ci', $sql);
+
+    $cfg = config('database.connections.mysql');
+    $host = (string) ($cfg['host'] ?? '127.0.0.1');
+    $port = (string) ($cfg['port'] ?? '3306');
+    $db = (string) ($this->option('database') ?: ($cfg['database'] ?? 'dt_web_connect_api'));
+    $user = (string) ($cfg['username'] ?? 'root');
+    $pass = (string) ($cfg['password'] ?? '');
+
+    if (! preg_match('/^[A-Za-z0-9_]+$/', $db)) {
+        $this->error('Tên database không hợp lệ: '.$db);
+
+        return 1;
+    }
+
+    $pdo = new PDO("mysql:host={$host};port={$port};dbname={$db};charset=utf8mb4", $user, $pass, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_EMULATE_PREPARES => true,
+    ]);
+
+    // Tách câu lệnh SQL theo dấu ; ở cuối dòng để chạy an toàn qua PDO
+    $statement = '';
+    foreach (preg_split('/\r\n|\r|\n/', $sql) as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '' || str_starts_with($trimmed, '--')) {
+            continue;
+        }
+        $statement .= $line."
+";
+        if (str_ends_with($trimmed, ';')) {
+            $pdo->exec($statement);
+            $statement = '';
+        }
+    }
+    if (trim($statement) !== '') {
+        $pdo->exec($statement);
+    }
+
+    $sp = (int) $pdo->query('SELECT COUNT(*) FROM san_pham')->fetchColumn();
+    $qc = (int) $pdo->query('SELECT COUNT(*) FROM quy_cach')->fetchColumn();
+    $anh = (int) $pdo->query('SELECT COUNT(*) FROM anh_quy_cach')->fetchColumn();
+    $this->info("Đã nạp thành công: {$sp} sản phẩm, {$qc} quy cách, {$anh} ảnh quy cách.");
+
+    return 0;
+})->purpose('Nạp bản backup SQL đầy đủ mới nhất (16 sản phẩm / 44 quy cách) vào database');

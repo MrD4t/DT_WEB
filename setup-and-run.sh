@@ -167,8 +167,14 @@ TABLE_COUNT=$(php -r '
 ')
 
 if [ "$TABLE_COUNT" = "0" ]; then
-    echo "      Database dang trong - dang chay migrate va nap du lieu demo (CuaHangDemoSeeder)..."
-    php artisan migrate --seed --seeder=CuaHangDemoSeeder --force
+    if ls database/backups/dt_web_connect_api_*.sql >/dev/null 2>&1; then
+        echo "      Database dang trong - dang nap backup day du (44 quy cach san pham)..."
+        php artisan db:import-backup
+        php artisan migrate --force
+    else
+        echo "      Database dang trong - dang chay migrate va nap du lieu demo (CuaHangDemoSeeder)..."
+        php artisan migrate --seed --seeder=CuaHangDemoSeeder --force
+    fi
 else
     echo "      Database da co ${TABLE_COUNT} bang - chi chay migrate bo sung (giu nguyen du lieu)..."
     php artisan migrate --force
