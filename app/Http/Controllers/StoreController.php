@@ -34,7 +34,7 @@ class StoreController extends Controller
         $r->validate(['action' => 'required|string', 'payload' => 'present|array']);
         $action = $r->string('action')->toString();
         $r->replace($r->input('payload'));
-        if (! in_array($action, ['admin_login', 'otp_request', 'otp_verify', 'logout_admin', 'logout_customer', 'checkout', 'lookup', 'profile', 'review'], true)) {
+        if (! in_array($action, ['admin_login', 'otp_request', 'otp_verify', 'logout_admin', 'logout_customer', 'checkout', 'lookup', 'profile', 'review', 'review_delete'], true)) {
             abort_unless($this->snapshot->admin($r), 401, 'Vui lòng đăng nhập quản trị.');
         }
         if (in_array($action, ['profile', 'review'], true)) {
@@ -48,10 +48,11 @@ class StoreController extends Controller
                 'logout_customer' => $this->logout($r, 'customer_id'),
                 'otp_request' => $this->requestOtp($r),
                 'otp_verify' => $this->verifyOtp($r),
-                'checkout' => ['order' => $this->orders->checkout(app(DatHangRequest::class))],
-                'lookup' => ['order' => $this->orders->lookup(app(TraCuuDonHangRequest::class))],
+                'checkout' => ['order' => $this->orders->checkout(app(DatHangRequest::class))->thongTin()],
+                'lookup' => ['order' => $this->orders->lookup(app(TraCuuDonHangRequest::class))->thongTin()],
                 'profile' => $this->profile($r),
                 'review' => $this->review($r),
+                'review_delete' => $this->deleteReview($r),
                 'category_save' => $this->catalog->category($r),
                 'category_delete' => $this->remove('danh_muc', 'ma_danh_muc', $r->integer('id')),
                 'product_save' => $this->catalog->product($r),
@@ -105,7 +106,7 @@ class StoreController extends Controller
         if ($key === 'admin_id') {
             AdminSession::end($r);
         } else {
-            $r->session()->forget(['store.'.$key, 'store.otp_token']);
+            $r->session()->forget(['gio_hang', 'store.'.$key, 'store.otp_token']);
             $r->session()->regenerate(true);
         }
 
@@ -167,6 +168,9 @@ class StoreController extends Controller
         if (! $customerId) {
             throw ValidationException::withMessages(['code' => 'Mã không đúng, đã dùng, hết hạn hoặc vượt số lần thử.']);
         }
+        if ($r->session()->has('store.customer_id') && (int) $r->session()->get('store.customer_id') !== (int) $customerId) {
+            $r->session()->forget('gio_hang');
+        }
         $r->session()->forget('store.otp_token');
         $r->session()->regenerate(true);
         $r->session()->put('store.customer_id', $customerId);
@@ -188,6 +192,18 @@ class StoreController extends Controller
             'binh_luan' => 'required|string|min:1|max:5000']);
         DB::table('danh_gia_san_pham')->updateOrInsert(['ma_san_pham' => $data['ma_san_pham'],
             'ma_khach_hang' => $this->snapshot->customer($r)->ma_khach_hang], ['so_sao' => $data['so_sao'], 'binh_luan' => $data['binh_luan'], 'ngay_tao' => now()]);
+
+        return [];
+    }
+
+    private function deleteReview(Request $request): array
+    {
+        $data = $request->validate(['id' => 'required|integer|min:1']);
+        $count = DB::table('danh_gia_san_pham')
+            ->where('ma_danh_gia', $data['id'])
+            ->where('ma_khach_hang', $this->snapshot->customer($request)->ma_khach_hang)
+            ->delete();
+        abort_unless($count, 404, 'Không tìm thấy đánh giá của bạn.');
 
         return [];
     }
