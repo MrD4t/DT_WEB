@@ -85,7 +85,7 @@ export const LoginPage: React.FC = () => {
     window.setTimeout(() => {
       phoneInputRef.current?.focus();
       phoneInputRef.current?.select();
-    }, 0);
+    }, 40);
   };
 
   const sendOtpCode = async () => {
