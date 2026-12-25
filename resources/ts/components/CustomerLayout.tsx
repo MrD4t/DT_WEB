@@ -437,7 +437,7 @@ export const CustomerLayout: React.FC = () => {
       </div>
 
       {/* Mua theo nhu cầu */}
-      <div className="p-4 flex flex-col gap-2.5">
+      {/* <div className="p-4 flex flex-col gap-2.5">
         <span className="px-1 text-xs font-extrabold uppercase tracking-wider text-stone-600">
           Mua theo nhu cầu
         </span>
@@ -469,7 +469,7 @@ export const CustomerLayout: React.FC = () => {
             Ít đường &amp; ăn kiêng
           </Link>
         </div>
-      </div>
+      </div> */}
 
       {/* Thông tin & Hỗ trợ */}
       <div className="p-4 flex flex-col gap-2">
