@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { PackageSearch, RotateCcw } from 'lucide-react';
+import { PackageSearch, RotateCcw, Star } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BannerCarousel } from '../components/BannerCarousel';
 import { ProductCard } from '../components/ProductCard';
@@ -167,6 +167,16 @@ export const HomePage: React.FC = () => {
     return entries;
   }, [db, catFilter, brandFilters, priceFilter, otherFilters, sortBy]);
 
+  const featuredEntries = useMemo(() => {
+    if (hasActiveFilters) return [];
+    // The store API filters and ranks SKUs. Preserve that order, including variants of one product.
+    const byId = new Map(filteredEntries.map(entry => [entry.variant.ma_quy_cach, entry]));
+    return (db.san_pham_noi_bat ?? []).flatMap(item => {
+      const entry = byId.get(item.ma_quy_cach);
+      return entry ? [entry] : [];
+    });
+  }, [db.san_pham_noi_bat, filteredEntries, hasActiveFilters]);
+
   const shownEntries = filteredEntries.slice(0, visibleCount);
   const remaining = filteredEntries.length - shownEntries.length;
 
@@ -192,6 +202,20 @@ export const HomePage: React.FC = () => {
     <div className="flex flex-col gap-4 sm:gap-5">
       {/* Responsive Image-Only 3:1 Banner Carousel */}
       <BannerCarousel banners={banners} />
+
+      {featuredEntries.length > 0 && (
+        <section aria-labelledby="featured-heading" className="flex flex-col gap-3 sm:gap-4">
+          <h2 id="featured-heading" className="flex items-center gap-2 text-xl font-bold text-stone-900 sm:text-2xl">
+            <Star aria-hidden="true" size={22} className="fill-amber-400 text-amber-500" />
+            Sản phẩm nổi bật
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {featuredEntries.map(({ product, variant }) => (
+              <ProductCard key={variant.ma_quy_cach} product={product} initialVariantId={variant.ma_quy_cach} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Anchor target for smooth scroll to products */}
       <div
